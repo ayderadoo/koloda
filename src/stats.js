@@ -1,6 +1,6 @@
 /* Статистика: превращает переписку в карты и моменты. Всё считается на устройстве. */
 (function () {
-  const App = (window.App = window.App || {});
+  const App = (globalThis.App = globalThis.App || {});
   const DAY = 86400000;
   const MONTHS = ['январь', 'февраль', 'март', 'апрель', 'май', 'июнь', 'июль', 'август', 'сентябрь', 'октябрь', 'ноябрь', 'декабрь'];
   const MONTHS_GEN = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
@@ -25,7 +25,7 @@
   const CUTE_E = /❤️|❤|♥️|💕|💖|💗|💓|💞|😘|🥰|😍|🥹|☺️|🫶|💘/gu;
   const RISKY = /(честно|призна|давно хотел|не смейся|не обижайся|боюсь|страшно|влюб|поцел|секрет|никому|удали|пьян|напил|только честно|скажу тебе|уволил|в один конец|ненавиж|бесишь|прости)/giu;
   const EMOJI = /\p{Extended_Pictographic}(️)?(‍\p{Extended_Pictographic}️?)*/gu;
-  const TYPOS = { 'щас': 'сейчас', 'чо': 'что', 'чё': 'что', 'незнаю': 'не знаю', 'извени': 'извини', 'ваще': 'вообще', 'вообщем': 'в общем', 'вобщем': 'в общем', 'пожалуста': 'пожалуйста', 'тоесть': 'то есть', 'както': 'как-то', 'чтото': 'что-то', 'всмысле': 'в смысле', 'сдесь': 'здесь', 'седня': 'сегодня', 'сёдня': 'сегодня', 'ложить': 'класть', 'прийдти': 'прийти', 'координально': 'кардинально', 'будующий': 'будущий', 'ихний': 'их', 'зделать': 'сделать', 'симпотичный': 'симпатичный', 'расчитывать': 'рассчитывать', 'агенство': 'агентство', 'ничо': 'ничего', 'чтонибудь': 'что-нибудь', 'кагда': 'когда', 'итак': 'и так' };
+  const TYPOS = { 'щас': 'сейчас', 'чо': 'что', 'чё': 'что', 'незнаю': 'не знаю', 'извени': 'извини', 'ваще': 'вообще', 'вообщем': 'в общем', 'вобщем': 'в общем', 'пожалуста': 'пожалуйста', 'тоесть': 'то есть', 'както': 'как-то', 'чтото': 'что-то', 'всмысле': 'в смысле', 'сдесь': 'здесь', 'седня': 'сегодня', 'сёдня': 'сегодня', 'ложить': 'класть', 'прийдти': 'прийти', 'координально': 'кардинально', 'будующий': 'будущий', 'ихний': 'их', 'зделать': 'сделать', 'симпотичный': 'симпатичный', 'расчитывать': 'рассчитывать', 'агенство': 'агентство', 'ничо': 'ничего', 'чтонибудь': 'что-нибудь', 'кагда': 'когда', 'обезательно': 'обязательно' };
 
   const words = (s) => (s.toLowerCase().replace(/https?:\/\/\S+|@\w+/g, ' ').match(/\p{L}+/gu) || []);
 
@@ -39,30 +39,31 @@
       return { from, to: new Date(L.getFullYear(), L.getMonth() + 1, 1).getTime() - 1, label: MONTHS[L.getMonth()], text: MONTHS[L.getMonth()] + ' ' + L.getFullYear() };
     }
     if (p.kind === 'custom' && p.from && p.to) {
-      const a = new Date(p.from + 'T00:00:00'), b = new Date(p.to + 'T23:59:59');
+      const a = new Date(p.from + 'T00:00:00'), b = new Date(p.to + 'T23:59:59.999');
       let label;
       if (a.getDate() === 1 && b.getDate() === new Date(b.getFullYear(), b.getMonth() + 1, 0).getDate() && a.getMonth() === b.getMonth() && a.getFullYear() === b.getFullYear()) label = MONTHS[a.getMonth()];
       else if (a.getMonth() === 0 && a.getDate() === 1 && b.getMonth() === 11 && b.getDate() === 31 && a.getFullYear() === b.getFullYear()) label = String(a.getFullYear());
-      else label = dShort(a.getTime()) + ' – ' + dShort(b.getTime());
+      else if (p.from === p.to) label = dLong(a);
+      else label = a.getFullYear() === b.getFullYear() ? dShort(a) + ' – ' + dLong(b) : dLong(a) + ' – ' + dLong(b);
       return { from: a.getTime(), to: b.getTime(), label, text: label };
     }
     return { from: first, to: last, label: 'за всё время', text: 'за всё время' };
   };
 
   /* ---------- главная функция ---------- */
-  App.buildDeck = function (chat, period) {
+  App.buildDeck = function (chat, period, winter = false) {
     const B = App.periodBounds(chat, period);
     const all = chat.msgs;
-    const msgs = all.filter((m) => m.t >= B.from && m.t <= B.to);
+    const msgs = period.kind === 'all' ? all : all.filter((m) => m.t >= B.from && m.t <= B.to);
     if (msgs.length < 10) {
       const f = dLong(all[0].t), l = dLong(all[all.length - 1].t);
-      throw new Error('За этот период слишком мало сообщений. Переписка идёт с ' + f + ' по ' + l + '.');
+      throw new Error('Нужно от 10 сообщений. Выбери период с ' + f + ' по ' + l + ' или другой чат.');
     }
     const group = chat.type === 'group';
     const people = [...new Set(msgs.map((m) => m.from))];
     const me = chat.me;
     const other = group ? null : people.find((p) => p !== me) || people[1];
-    const by = (f) => { const o = {}; for (const p of people) o[p] = 0; for (const m of msgs) o[m.from] += f(m); return o; };
+    const by = (f) => { const o = Object.create(null); for (const p of people) o[p] = 0; for (const m of msgs) o[m.from] += f(m); return o; };
     const top = (o) => Object.entries(o).sort((a, b) => b[1] - a[1]);
     const pct = (a, b) => (b ? Math.round((a * 100) / b) : 0);
     const cards = [], moments = [];
@@ -70,52 +71,81 @@
     const texts = msgs.filter((m) => m.kind === 'text' && m.text);
 
     /* слова */
-    const forms = new Map();
-    const form = (st) => { const f = forms.get(st); return f ? [...f].sort((a, b) => b[1] - a[1])[0][0] : st; };
-    const freq = new Map(), perPerson = new Map(), monthFreq = new Map();
+    const freq = new Map(), monthFreq = new Map(), months = new Map();
     const allFreq = new Map();
-    for (const m of all) if (m.text) for (const w of words(m.text)) if (w.length > 2) allFreq.set(w, (allFreq.get(w) || 0) + 1);
-    let totalWords = 0;
-    for (const m of texts) {
-      const d = new Date(m.t); const mk = d.getFullYear() * 12 + d.getMonth();
-      for (let w of words(m.text)) {
-        totalWords++;
-        w = w.replace(/ё/g, 'е');
-        if (w.length < 3 || STOP.has(w) || /^(а?х[ах]+|х[еи]+х*)$/.test(w)) continue;
-        if (people.some((p) => p.toLowerCase() === w)) continue;
-        const raw = w; w = w.length > 5 ? w.slice(0, w.length - 2) : w; const sf = forms.get(w) || new Map(); sf.set(raw, (sf.get(raw) || 0) + 1); forms.set(w, sf);
+    const names = new Set(people.map(p => p.toLowerCase()));
+    const ty = Object.create(null), tyw = Object.create(null), tyWords = Object.create(null);
+    for (const p of people) { ty[p] = tyw[p] = 0; tyWords[p] = Object.create(null); }
+    let allN = 0;
+    for (const m of all) {
+      const selected = m.t >= B.from && m.t <= B.to;
+      let mf;
+      if (selected) {
+        const d = new Date(m.t), key = d.getFullYear() * 12 + d.getMonth();
+        months.set(key, (months.get(key) || 0) + 1);
+        if (!monthFreq.has(key)) monthFreq.set(key, new Map());
+        mf = monthFreq.get(key);
+      }
+      if (!m.text) continue;
+      for (const w of words(m.text)) {
+        if (selected) {
+          tyw[m.from]++;
+          if (Object.hasOwn(TYPOS, w)) {
+            ty[m.from]++;
+            const counts = tyWords[m.from];
+            counts[w] = (counts[w] || 0) + 1;
+          }
+        }
+        if (w.length < 3 || w.length > 36 || STOP.has(w) || names.has(w) || /^(а?х[ах]+|х[еи]+х*)$/.test(w)) continue;
+        allFreq.set(w, (allFreq.get(w) || 0) + 1);
+        allN++;
+        if (!selected) continue;
         freq.set(w, (freq.get(w) || 0) + 1);
-        const pp = perPerson.get(w) || {}; pp[m.from] = (pp[m.from] || 0) + 1; perPerson.set(w, pp);
-        if (!monthFreq.has(mk)) monthFreq.set(mk, new Map());
-        const mf = monthFreq.get(mk); mf.set(w, (mf.get(w) || 0) + 1);
+        mf.set(w, (mf.get(w) || 0) + 1);
       }
     }
-    const allN = [...allFreq.values()].reduce((a, b) => a + b, 0) || 1;
-    const scoreWord = (w, c, n) => (period.kind === 'all' ? c * Math.min(1, w.length / 5) : c * Math.min(1, w.length / 5) * Math.pow((c / n) / (((allFreq.get(w) || c) + 3) / allN), 0.35));
-    const ranked = [...freq].map(([w, c]) => [w, c, scoreWord(w, c, totalWords || 1)]).sort((a, b) => b[2] - a[2]);
+    // Только четыре лидера, без сортировки всего словаря. Считаем точные слова.
+    const ranked = [];
+    for (const [w, c] of freq) {
+      const relevance = period.kind === 'all' ? 1 : Math.pow(c / (allFreq.get(w) + 3), .35);
+      const score = c * Math.min(1, w.length / 5) * relevance;
+      if (ranked.length === 4 && score <= ranked[3][2]) continue;
+      ranked.push([w, c, score]);
+      ranked.sort((a, b) => b[2] - a[2]);
+      if (ranked.length > 4) ranked.pop();
+    }
     if (ranked.length) {
       const [w, c] = ranked[0];
-      const second = ranked[1] ? ranked[1][1] : 1;
-      const pp = top(perPerson.get(w));
-      const lead = pp[0];
+      const second = ranked[1]?.[1] || 1;
+      const lead = top(by(m => m.text && m.text.toLowerCase().includes(w)
+        ? words(m.text).filter(word => word === w).length : 0))[0];
       card({
-        id: 'word', icon: 'quote', title: 'Слово: ' + B.label, value: form(w), big: true,
-        caption: c + ' ' + plural(c, 'раз', 'раза', 'раз') + ' · ' + lead[0] + ' — ' + pct(lead[1], c) + '%',
-        foot: 'Дальше: ' + ranked.slice(1, 4).map((x) => form(x[0])).join(', '),
+        id: 'word', icon: 'quote', title: 'Слово: ' + B.label, value: w, big: true,
+        caption: num(c) + ' ' + plural(c, 'раз', 'раза', 'раз') + ' · ' + lead[0] + ' — ' + pct(lead[1], c) + '%',
+        foot: ranked.length > 1 ? 'Ещё в топе — ' + ranked.slice(1).map(x => x[0]).join(', ') : '',
         score: clamp(0.35 + (c / second - 1) / 2 + Math.min(c, 200) / 800),
       });
     }
-    // слова по месяцам
-    const mks = [...monthFreq.keys()].sort((a, b) => a - b);
+    const mks = [...months.keys()];
+    if (mks.length >= 2) {
+      const peak = mks.reduce((a,b) => months.get(b) > months.get(a) ? b : a);
+      const count = months.get(peak);
+      card({ id: 'peak', icon: 'calendar', title: 'Самый активный месяц', value: MONTHS[peak % 12],
+        caption: num(count) + ' ' + plural(count, 'сообщение', 'сообщения', 'сообщений') + ' · ' + Math.floor(peak / 12) + ' год',
+        foot: pct(count, msgs.length) + '% всей переписки за выбранный период',
+        score: clamp(count / msgs.length * 1.4) });
+    }
     if (mks.length >= 3) {
       const rows = [];
-      const used = new Set();
-      for (const mk of mks.slice(-6)) {
-        const mf = [...monthFreq.get(mk)].map(([w, c]) => [w, c * Math.min(1, w.length / 5) / Math.sqrt((freq.get(w) || c) + 1) * Math.sqrt(c)]).sort((a, b) => b[1] - a[1]);
-        const pick = mf.find((x) => !used.has(x[0]));
-        if (pick) { used.add(pick[0]); rows.push([MONTHS[mk % 12].slice(0, 3), form(pick[0])]); }
+      for (const mk of mks.slice(-4)) {
+        let pick, max = 0;
+        for (const [w, c] of monthFreq.get(mk)) {
+          const score = c * Math.min(1, w.length / 5) * Math.sqrt(c / (freq.get(w) + 1));
+          if (score > max) { pick = w; max = score; }
+        }
+        if (pick) rows.push([MONTHS[mk % 12].slice(0, 3), pick]);
       }
-      card({ id: 'months', icon: 'calendar', title: 'Слово месяца', value: rows[rows.length - 1][1], rows, caption: 'Каждый месяц — своё слово', score: 0.45 + mks.length / 60 });
+      if (rows.length > 1) card({ id: 'months', icon: 'calendar', title: 'Слова по месяцам', value: rows.at(-1)[1], rows, caption: 'О чём чаще говорили', score: 0.45 + mks.length / 60 });
     }
 
     /* всего сообщений */
@@ -124,7 +154,9 @@
     card({
       id: 'total', icon: 'stack', title: 'Сообщений: ' + B.label, value: num(msgs.length),
       bars: ct.slice(0, 5).map(([p, n]) => ({ label: p, pct: pct(n, msgs.length), val: num(n) })),
-      caption: group ? 'Больше всех пишет ' + ct[0][0] : ct[0][0] + ' пишет больше: ' + pct(ct[0][1], msgs.length) + '%',
+      caption: ct[0][1] === ct[1]?.[1] ? (group ? 'Несколько участников делят первое место' : 'Поровну до последнего сообщения')
+        : group ? 'Больше всех пишет ' + ct[0][0]
+        : pct(ct[0][1], msgs.length) === 50 ? 'Почти поровну' : ct[0][0] + ' — ' + pct(ct[0][1], msgs.length) + '% всех сообщений',
       score: clamp(msgs.length / 20000 + Math.abs(ct[0][1] / msgs.length - 0.5)),
     });
     if (group && ct.length > 2) {
@@ -133,13 +165,13 @@
     }
 
     /* разговоры: инициатор, скорость, короткий */
-    const gap = (window.CONFIG.sessionGapHours || 6) * 3600000;
+    const gap = (globalThis.CONFIG.sessionGapHours || 6) * 3600000;
     const sessions = [];
     for (let i = 0; i < msgs.length; i++) {
       if (!i || msgs[i].t - msgs[i - 1].t > gap) sessions.push([i]);
       else sessions[sessions.length - 1].push(i);
     }
-    const starts = {}; people.forEach((p) => (starts[p] = 0));
+    const starts = Object.create(null); people.forEach((p) => (starts[p] = 0));
     sessions.forEach((s) => starts[msgs[s[0]].from]++);
     const st = top(starts);
     if (sessions.length >= 5) {
@@ -152,16 +184,20 @@
       });
     }
     if (!group) {
-      const delays = {}; people.forEach((p) => (delays[p] = []));
+      const delays = Object.create(null); people.forEach((p) => (delays[p] = []));
       for (let i = 1; i < msgs.length; i++) {
         const a = msgs[i - 1], b = msgs[i];
         if (a.from !== b.from && b.t - a.t < gap) delays[b.from].push(b.t - a.t);
       }
-      const med = (a) => { if (!a.length) return Infinity; a = a.slice().sort((x, y) => x - y); return a[Math.floor(a.length / 2)]; };
+      const med = (a) => {
+        if (!a.length) return Infinity;
+        a.sort((x, y) => x - y);
+        return (a[Math.floor((a.length - 1) / 2)] + a[Math.floor(a.length / 2)]) / 2;
+      };
       const md = people.map((p) => [p, med(delays[p])]).filter((x) => x[1] < Infinity).sort((a, b) => a[1] - b[1]);
-      if (md.length === 2) {
+      if (md.length === 2 && md[0][1] !== md[1][1]) {
         const f = (ms) => (ms < 60000 ? Math.max(1, Math.round(ms / 1000)) + ' сек' : Math.round(ms / 60000) + ' мин');
-        card({ id: 'speed', icon: 'bolt', title: 'Кто отвечает быстрее', value: md[0][0], caption: 'в среднем за ' + f(md[0][1]) + ' · ' + md[1][0] + ' — за ' + f(md[1][1]), score: clamp((md[1][1] / Math.max(md[0][1], 1000) - 1) / 8) });
+        card({ id: 'speed', icon: 'bolt', title: 'Кто отвечает быстрее', value: md[0][0], caption: 'Медиана ответа — ' + f(md[0][1]) + ' · ' + md[1][0] + ' — ' + f(md[1][1]), score: clamp((md[1][1] / Math.max(md[0][1], 1000) - 1) / 8) });
       }
     }
     // самый короткий разговор
@@ -203,7 +239,6 @@
       const h = (m.text.match(CUTE) || []).length + (m.text.match(CUTE_E) || []).length;
       if (!h) continue;
       days.get(dayKey(m.t)).cute += h;
-      const wc = words(m.text).length;
       const s = h * 0.6 + Math.min(m.text.length, 200) / 100;
       if (m.text.length >= 15 && (!cuteBest || s > cuteBest.s)) cuteBest = { s, m };
     }
@@ -222,15 +257,12 @@
     }
 
     /* ошибки */
-    const ty = {}, tyw = {}, tyWords = {};
-    people.forEach((p) => { ty[p] = 0; tyw[p] = 0; tyWords[p] = {}; });
-    for (const m of texts) for (const w of words(m.text)) { tyw[m.from]++; if (TYPOS[w]) { ty[m.from]++; tyWords[m.from][w] = (tyWords[m.from][w] || 0) + 1; } }
     const tyr = people.filter((p) => tyw[p] > 50).map((p) => [p, (ty[p] * 1000) / tyw[p]]).sort((a, b) => b[1] - a[1]);
     const tySum = people.reduce((a, p) => a + ty[p], 0);
-    if (tyr.length && tySum >= 5) {
+    if (tyr.length && tyr[0][1] > 0 && tySum >= 5) {
       const lead = tyr[0][0];
       const tw = top(tyWords[lead]).slice(0, 2).map(([w, n]) => '«' + w + '» ×' + n).join(' · ');
-      card({ id: 'typos', icon: 'pen', title: 'Кто пишет небрежнее', value: lead, bars: tyr.slice(0, 4).map(([p, r]) => ({ label: p, pct: Math.round((r / tyr[0][1]) * 100), val: r.toFixed(1) + '‰' })), caption: tw + ' — по словарю частых ошибок', score: clamp(tyr[0][1] / 25) });
+      card({ id: 'typos', icon: 'pen', title: 'Сокращения и опечатки', value: lead, bars: tyr.slice(0, 4).map(([p, r]) => ({ label: p, pct: Math.round((r / tyr[0][1]) * 100), val: r.toFixed(1) + '‰' })), caption: tw + ' · по словарю сокращений и ошибок', score: clamp(tyr[0][1] / 25) });
     }
 
     /* ночь */
@@ -272,11 +304,25 @@
       let a = i, b = i;
       while (a > 0 && i - a < 3 && t0 - msgs[a - 1].t < 3 * 3600000) a--;
       while (b < msgs.length - 1 && b - i < 3 && msgs[b + 1].t - t0 < 3 * 3600000 && b - a < 6) b++;
-      for (let k = a; k <= b; k++) { used.add(k); out.push(Object.assign({}, msgs[k], { own: !group && msgs[k].from === me, hl: k === i })); }
+      for (let k = a; k <= b; k++) { used.add(k); out.push(Object.assign({}, msgs[k], { own: msgs[k].from === me, hl: k === i })); }
       return out;
     };
-    const idx = new Map(msgs.map((m, i) => [m, i]));
-    const moment = (o, m) => { const i = idx.get(m); if (i == null || used.has(i)) return; moments.push(Object.assign(o, { date: dLong(m.t), lines: ctx(i) })); };
+    const moment = (o, m) => { const i = msgs.indexOf(m); if (i < 0 || used.has(i)) return; moments.push(Object.assign(o, { date: dLong(m.t), lines: ctx(i) })); };
+
+    if (winter) {
+      // Ближайшее к полуночи поздравление среди реально отправленных сообщений.
+      let wish, distance = Infinity;
+      for (const m of texts) {
+        if (!/с\s+(?:новым\s+годом|наступающим)|happy new year/iu.test(m.text)) continue;
+        const d = new Date(m.t);
+        if (![1231, 101].includes(dayKey(m.t) % 10000)) continue;
+        const midnight = new Date(d.getFullYear() + (d.getMonth() === 11 ? 1 : 0), 0, 1);
+        const delta = Math.abs(m.t - midnight);
+        if (delta < distance) { wish = m; distance = delta; }
+      }
+      if (wish) moment({ id: 'm-wish', icon: 'star', title: 'Под бой курантов',
+        caption: dLong(wish.t) + ' · ' + hm(wish.t) + ' · ' + wish.from, score: 1 }, wish);
+    }
 
     // рискованное
     let risky = null;
@@ -302,7 +348,7 @@
       const s = ws.reduce((a, w) => a + Math.log(allN / (allFreq.get(w) || 1)), 0) / ws.length + rare * 0.8 + (/[!?]/.test(m.text) ? 0.5 : 0);
       if (rare >= 2 && (!unexp || s > unexp.s)) unexp = { s, m };
     }
-    if (unexp) moment({ id: 'm-unexp', icon: 'bolt', title: 'Неожиданное сообщение', caption: 'Слова, которых в этом чате больше не было', score: clamp(unexp.s / 18) }, unexp.m);
+    if (unexp) moment({ id: 'm-unexp', icon: 'bolt', title: 'Неожиданное сообщение', caption: 'Здесь встретились редкие для вас слова', score: clamp(unexp.s / 18) }, unexp.m);
 
     // самое смешное (кто рассмешил)
     let funny = null;
@@ -312,14 +358,14 @@
       for (let k = i + 1; k < Math.min(msgs.length, i + 6); k++) if (msgs[k].from !== m.from && msgs[k].t - m.t < 900000 && LAUGH1.test(msgs[k].text || '')) n++;
       if (n >= (group ? 2 : 3) && (!funny || n > funny.n)) funny = { n, m };
     }
-    if (funny) moment({ id: 'm-funny', icon: 'smile', title: 'Самое смешное сообщение', caption: funny.n + ' ' + plural(funny.n, 'человек засмеялся', 'человека засмеялись', 'человек засмеялись') + ' сразу', score: clamp(0.4 + funny.n / 6) }, funny.m);
+    if (funny) moment({ id: 'm-funny', icon: 'smile', title: 'Самое смешное сообщение', caption: funny.n + ' ' + plural(funny.n, 'ответ со смехом', 'ответа со смехом', 'ответов со смехом') + ' за 15 минут', score: clamp(0.4 + funny.n / 6) }, funny.m);
 
     // конец тишины
     if (gdays >= 3 && msgs[gi].kind === 'text') moment({ id: 'm-silence', icon: 'moon', title: 'Конец тишины', caption: gdays + ' ' + plural(gdays, 'день', 'дня', 'дней') + ' молчания — и вот', score: clamp(gdays / 12) }, msgs[gi]);
 
     // начало
     const fi = msgs.findIndex((m) => m.kind === 'text');
-    if (fi >= 0) moment({ id: 'm-first', icon: 'door', title: period.kind === 'all' ? 'С чего всё началось' : 'Первое сообщение периода', caption: 'Самое первое «привет» в этой колоде', score: 0.35 }, msgs[fi]);
+    if (fi >= 0) moment({ id: 'm-first', icon: 'door', title: period.kind === 'all' ? 'С чего всё началось' : 'Первое сообщение периода', caption: 'Первая фраза в выбранной переписке', score: 0.35 }, msgs[fi]);
 
     /* редкость: по силе вывода, с гарантией хотя бы одной легендарной */
     const assign = (list, nLeg, nRare) => {
@@ -343,6 +389,15 @@
       if ((i + 1) % every === 0 && moOrd.length && i < ordered.length - 1) items.push(Object.assign({ type: 'moment' }, moOrd.shift()));
     });
     moOrd.forEach((m) => items.push(Object.assign({ type: 'moment' }, m)));
+    const rhythm = ['Ночные совы', 'Ранние пташки', 'Дневная смена', 'Вечерние болтуны'][Math.floor(ph / 6)];
+    const summary = {
+      id: 'summary', icon: 'spark', type: 'card', rarity: 'legendary', title: 'Характер чата',
+      value: rhythm,
+      caption: 'Больше всего сообщений с ' + String(ph).padStart(2, '0') + ':00 до ' + String((ph + 1) % 24).padStart(2, '0') + ':00',
+      rows: [['Сообщений', num(msgs.length)], ['Дней с общением', num(days.size)],
+        ...(vsum ? [['Записей', num(vsum)]] : []), ...(wordCard ? [['Слово', wordCard.value]] : [])],
+    };
+    items.push(summary);
     items.forEach((it, i) => (it.no = i + 1));
 
     return { title: chat.title, type: chat.type, me, other, people, period: B, count: msgs.length, items, demo: !!chat.demo };

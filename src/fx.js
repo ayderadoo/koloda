@@ -5,7 +5,10 @@
 
   const ICONS = {
     quote: 'M6 7h5v5c0 3.5-2 5.5-5 6.5M14 7h5v5c0 3.5-2 5.5-5 6.5',
-    calendar: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',
+    calendar: 'M6 5h12q3 0 3 3v10q0 3-3 3H6q-3 0-3-3V8q0-3 3-3ZM3 10h18M8 3v4M16 3v4',
+    palette: 'M12 3a9 9 0 0 0 0 18c2 0 2.3-1.7 1.6-2.7-1.1-1.8.1-3.3 2-3.3H18q3 0 3-3a9 9 0 0 0-9-9ZM7 12h.2M9 8h.2M14 7h.2M17 11h.2',
+    down: 'M6 9l6 6 6-6',
+    check: 'M4 12l5 5L20 6',
     stack: 'M5 9h14v11H5zM7 6h10M9 3h6',
     mute: 'M4 9h4l5-4v14l-5-4H4zM17 9l4 6M21 9l-4 6',
     spark: 'M12 3v5M12 16v5M3 12h5M16 12h5M6 6l3 3M15 15l3 3M18 6l-3 3M9 15l-3 3',
@@ -25,8 +28,8 @@
     scroll: 'M8 4h10v13a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3v-1h10v1a3 3 0 0 0 3 3M8 4a2 2 0 0 0-2 2v10M11 8h4M11 12h4',
     dice: 'M5 5h14v14H5zM9 9h.01M15 15h.01M15 9h.01M9 15h.01M12 12h.01',
     door: 'M6 21V4h12v17M3 21h18M14.5 12.5h.01',
-    lock: 'M6 11h12v9.5H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3',
-    upload: 'M12 16V4M7 9l5-5 5 5M5 20h14',
+    lock: 'M7 10h10q3 0 3 3v5q0 3-3 3H7q-3 0-3-3v-5q0-3 3-3ZM8 10V7a4 4 0 1 1 8 0v3M12 15v1',
+    upload: 'M12 15V3M6.5 8.5L12 3l5.5 5.5M3 14v4q0 3 3 3h12q3 0 3-3v-4',
     help: CIRCLE(12, 12, 9) + 'M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.6M12 16.8h.01',
     share: 'M12 15V3M7 8l5-5 5 5M5 12v8h14v-8',
     back: 'M15 5l-7 7 7 7',
@@ -44,7 +47,24 @@
   };
   App.ICONS = ICONS;
   App.icon = (n, cls) => `<svg class="i ${cls || ''}" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[n] || ICONS.star}"/></svg>`;
-  App.logo = () => `<svg viewBox="0 0 32 32" aria-hidden="true"><rect x="5" y="6" width="15" height="21" rx="3.5" transform="rotate(-12 12 16)" fill="currentColor" opacity=".35"/><rect x="11" y="4" width="15" height="21" rx="3.5" transform="rotate(8 18 14)" fill="var(--acc)"/><path d="M18.6 9.6l1.3 2.7 3 .4-2.2 2.1.5 3-2.6-1.4-2.7 1.4.5-3-2.2-2.1 3-.4z" fill="#111"/></svg>`;
+  App.logo = () => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" aria-hidden="true"><rect x="3" y="7" width="21" height="27" rx="5" transform="rotate(-18 13 20)" fill="#8066fc"/><g transform="rotate(12 22 16)"><rect x="11" y="2" width="22" height="29" rx="5.5" stroke="#100e25" stroke-width="1.6" fill="#c2b3ff"/><path d="M22 7q1.2 8 8 9-7 1-8 9-1-8-8-9 7-1 8-9Z" fill="#4932ad"/></g></svg>`;
+  // Иллюстрации общие для карт, витрины и экспорта в сторис.
+  App.art = (id) => {
+    const winter = App.skin.winter;
+    const holiday = {
+      word: 'tree', longest: 'talk', hour: 'clock', peak: 'gift', quiet: 'snowman',
+      total: 'talk', starter: 'snowman', months: 'gift', summary: 'star',
+      voice: 'gem', laugh: 'happy', streak: 'star', typos: 'talk', sticker: 'happy',
+    };
+    const scene = (winter && holiday[id]) || ({
+      word: 'gem', months: 'sun', total: 'gem', speed: 'bolt',
+      night: 'moon', silence: 'moon', quiet: 'moon', starter: 'bolt', longday: 'sun',
+      cuteday: 'heart', laugh: 'heart', emoji: 'heart', streak: 'bolt', hour: 'sun',
+      longest: 'gem', voice: 'moon', typos: 'bolt',
+      short: 'heart', sticker: 'sun'
+    })[id] || 'gem';
+    return 'src/art/' + (winter ? 'winter-' : '') + scene + '.png';
+  };
 
   /* ---------- вибрация ---------- */
   App.buzz = function (kind) {
@@ -66,13 +86,18 @@
   const ctx = cv.getContext('2d');
   let W = 0, H = 0, dpr = 1;
   const amb = [], burst = [];
-  let mode = 'dust', acc = '#ff6a3d', acc2 = '#ffd6b8';
-  function size() { dpr = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); }
+  let mode = 'dust', acc, acc2;
+  let raf = 0, prev = 0;
+  function schedule() {
+    if (!raf && !reduce && !document.hidden && (amb.length || burst.length)) raf = requestAnimationFrame(frame);
+  }
+  document.addEventListener('visibilitychange', schedule);
+  function size() { dpr = Math.min(1.5, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); }
   addEventListener('resize', size); size();
 
   function seedAmb() {
     amb.length = 0;
-    const n = reduce ? 0 : mode === 'confetti' ? 40 : mode === 'snow' ? 70 : 46;
+    const n = reduce ? 0 : mode === 'snow' ? Math.min(100, Math.ceil(W / 10)) : 26;
     for (let i = 0; i < n; i++) amb.push(newAmb(true));
   }
   function newAmb(anywhere) {
@@ -80,13 +105,13 @@
     return {
       x: Math.random() * W, y: anywhere ? Math.random() * H : up ? H + 10 : -10,
       vx: (Math.random() - 0.5) * 0.3, vy: up ? -(0.15 + Math.random() * 0.45) : 0.4 + Math.random() * 0.9,
-      r: mode === 'snow' ? 1 + Math.random() * 2.6 : mode === 'hearts' ? 5 + Math.random() * 6 : mode === 'confetti' ? 4 + Math.random() * 4 : 0.8 + Math.random() * 2,
+      r: mode === 'snow' ? 0.45 + Math.random() * 1.45 : mode === 'hearts' ? 5 + Math.random() * 6 : mode === 'confetti' ? 4 + Math.random() * 4 : 0.8 + Math.random() * 2,
       a: 0.25 + Math.random() * 0.6, rot: Math.random() * 6, vr: (Math.random() - 0.5) * 0.08, ph: Math.random() * 6,
       c: mode === 'confetti' ? ['#ffb02e', '#ff4f7b', '#5cc8ff', '#7cf29a', '#fff'][i5()] : Math.random() < 0.5 ? acc : acc2,
     };
   }
   const i5 = () => Math.floor(Math.random() * 5);
-  App.setParticles = function (m, a, b) { mode = m; acc = a; acc2 = b; seedAmb(); };
+  App.setParticles = function (m, a, b) { mode = m; acc = a; acc2 = b; seedAmb(); schedule(); };
 
   function heart(x, y, s) {
     ctx.beginPath(); ctx.moveTo(x, y + s * 0.3);
@@ -103,10 +128,14 @@
       const a = Math.random() * Math.PI * 2, v = (2 + Math.random() * 9) * power;
       burst.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 3 * power, r: 2 + Math.random() * 4, life: 1, decay: 0.008 + Math.random() * 0.014, c: colors[i % colors.length], rot: Math.random() * 6, vr: (Math.random() - 0.5) * 0.4, sq: Math.random() < 0.5 });
     }
+    schedule();
   };
 
   let t = 0;
-  function frame() {
+  function frame(now) {
+    raf = 0;
+    if (now - prev < (burst.length ? 15 : 40)) return schedule();
+    prev = now;
     t += 0.016;
     ctx.clearRect(0, 0, W, H);
     for (let i = 0; i < amb.length; i++) {
@@ -130,26 +159,38 @@
       ctx.restore();
     }
     ctx.globalAlpha = 1;
-    requestAnimationFrame(frame);
+    schedule();
   }
-  requestAnimationFrame(frame);
 
   /* ---------- наклон карты: палец/мышь + гироскоп ---------- */
   let target = null, rx = 0, ry = 0, tx = 0, ty = 0, gyro = false, base = null;
-  App.tiltTarget = (el) => { target = el; };
+  let tilting = false;
+  function updateTilt() {
+    if (target && !tilting && !reduce) {
+      tilting = true;
+      requestAnimationFrame(tiltLoop);
+    }
+  }
+  App.tiltTarget = (el) => {
+    target = el;
+    rx = ry = tx = ty = 0;
+    base = null;
+    if (el && App.gyroOn && !reduce) addEventListener('deviceorientation', onOrient);
+    else removeEventListener('deviceorientation', onOrient);
+  };
   App.pointerTilt = function (e, el) {
     const r = el.getBoundingClientRect();
     const px = (e.clientX - r.left) / r.width, py = (e.clientY - r.top) / r.height;
     if (px < -0.2 || px > 1.2 || py < -0.2 || py > 1.2) { tx = 0; ty = 0; return; }
-    ty = (px - 0.5) * 28; tx = -(py - 0.5) * 28;
+    ty = (px - 0.5) * 28; tx = -(py - 0.5) * 28; updateTilt();
   };
-  App.resetTilt = () => { if (!gyro) { tx = 0; ty = 0; } };
+  App.resetTilt = () => { if (!gyro) { tx = 0; ty = 0; updateTilt(); } };
   function onOrient(e) {
     if (e.beta == null) return;
     if (!base) base = { b: e.beta, g: e.gamma };
     gyro = true;
     ty = Math.max(-25, Math.min(25, (e.gamma - base.g) * 0.9));
-    tx = Math.max(-25, Math.min(25, -(e.beta - base.b) * 0.7));
+    tx = Math.max(-25, Math.min(25, -(e.beta - base.b) * 0.7)); updateTilt();
   }
   App.gyroNeedsPermission = () => typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function';
   App.enableGyro = async function () {
@@ -164,7 +205,7 @@
     } catch (e) { return false; }
   };
   App.recenterGyro = () => { base = null; };
-  if (!App.gyroNeedsPermission() && 'DeviceOrientationEvent' in window) { addEventListener('deviceorientation', onOrient); App.gyroOn = true; }
+  if (!App.gyroNeedsPermission() && 'DeviceOrientationEvent' in window) App.gyroOn = true;
 
   function tiltLoop() {
     rx += (tx - rx) * 0.12; ry += (ty - ry) * 0.12;
@@ -174,7 +215,7 @@
       target.style.setProperty('--mx', (50 + ry * 2).toFixed(1));
       target.style.setProperty('--my', (50 - rx * 2).toFixed(1));
     }
-    requestAnimationFrame(tiltLoop);
+    tilting = false;
+    if (Math.abs(rx - tx) + Math.abs(ry - ty) > 0.04) updateTilt();
   }
-  requestAnimationFrame(tiltLoop);
 })();

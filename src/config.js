@@ -3,21 +3,21 @@
   Название нигде не пишется в тексте напрямую: везде подставляется CONFIG.name
   (в подписях — через шаблон {name}).
 */
-window.CONFIG = {
+globalThis.CONFIG = {
   name: 'Колода',
   hook: 'Твоя переписка в одной колоде',
-  lead: 'Загрузи экспорт чата из Telegram — получишь пачку карт со статистикой и самыми яркими моментами вашей переписки.',
-  privacy: 'Файл не покидает устройство: всё считается прямо в браузере. Мы ничего не загружаем на сервер и не храним.',
+  lead: 'Собери из чата в Telegram карты со статистикой и яркими моментами.',
+  privacy: 'Переписка остаётся на устройстве',
 
   // Оформление по умолчанию: neutral | newyear | birthday | valentine | summer
   // Можно переключить и адресом: index.html?skin=newyear
-  skin: 'neutral',
+  skin: 'newyear',
   showSkinPicker: true, // показывать переключатель оформлений на главном экране
 
   // Ссылка, которая печатается внизу картинок для сторис (пусто — не печатать)
   shareUrl: 'ayderadoo.github.io/koloda',
 
-  holdMs: 1600, // сколько держать пачку, мс
+  holdMs: 950, // сколько держать пачку, мс
   sessionGapHours: 6, // пауза, после которой разговор считается новым
   maxFileMB: 200,
 
@@ -27,7 +27,7 @@ window.CONFIG = {
     legendary: { label: 'Легендарная', color: '#ffc94a' },
   },
 
-  periods: { all: 'Всё время', year: 'Год', month: 'Месяц', custom: 'Свои даты' },
+  periods: { all: 'За всё время', year: 'Последний год', month: 'Последний месяц', custom: 'Свои даты' },
 
   /*
     Скины: акцентный цвет, фон, частицы (dust | snow | confetti | hearts | sun)
@@ -36,7 +36,7 @@ window.CONFIG = {
   skins: {
     neutral: {
       title: 'Без повода',
-      accent: '#ff6a3d',
+      accent: '#ab93ff',
       accent2: '#ffd6b8',
       bg: '#0f0e13',
       particles: 'dust',
@@ -47,14 +47,16 @@ window.CONFIG = {
     },
     newyear: {
       title: 'Новый год',
-      accent: '#7fd8ff',
-      accent2: '#e6f7ff',
-      bg: '#07111d',
+      accent: '#977aff',
+      accent2: '#c5c0ff',
+      bg: '#0b0b1c',
+      winter: true,
+      lead: 'Собери из чата в Telegram новогодние карты со статистикой и яркими моментами.',
       particles: 'snow',
       packTitle: '{name}',
       packSub: 'новогодний выпуск',
-      hook: 'Год переписки в одной колоде',
-      finale: 'Итоги года собраны',
+      hook: null,
+      finale: 'Новогодняя коллекция',
     },
     birthday: {
       title: 'День рождения',

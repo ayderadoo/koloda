@@ -7,7 +7,7 @@
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const fmt = (s) => String(s || '').replace(/\{name\}/g, CFG.name);
   const S = { chat: null, chats: null, period: { kind: 'all' }, deck: null, idx: 0, busy: false };
-  const tg = window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.initData !== undefined ? window.Telegram.WebApp : null;
+  let tg = null;
 
   /* ---------- утилиты ---------- */
   App.initials = (n) => String(n || '?').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => [...w][0]).join('').toUpperCase() || '?';
@@ -25,7 +25,13 @@
     App.skin = sk; App.skinName = name;
     const r = document.documentElement.style;
     r.setProperty('--acc', sk.accent); r.setProperty('--acc2', sk.accent2); r.setProperty('--bg', sk.bg);
+    document.documentElement.classList.toggle('winter', !!sk.winter);
     App.setParticles(sk.particles, sk.accent, sk.accent2);
+    $('[data-c=lead]').textContent = sk.lead || CFG.lead;
+    $('#exampleWord').textContent = sk.winter ? 'мандарин' : 'капибара';
+    for (const [selector, id] of [['.sample.left', 'night'], ['.sample.center', 'word'], ['.sample.right', 'cuteday'], ['.pk-art', 'word']]) {
+      $(selector).style.setProperty('--art', 'url("' + new URL(App.art(id), document.baseURI).href + '")');
+    }
     $('[data-c=hook]').textContent = fmt(sk.hook || CFG.hook);
     $$('.skin').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.skin === name)));
     const meta = $('meta[name=theme-color]'); if (meta) meta.content = sk.bg;
@@ -35,12 +41,16 @@
   /* ---------- экраны ---------- */
   function show(id) {
     $$('.screen').forEach((s) => s.classList.toggle('on', s.id === id));
+    if (S.screen !== id) generation++;
+    if (id !== 'pack') { clearTimeout(openTimer); cancelAnimationFrame(hold.raf); }
+    if (id !== 'reveal') { clearEffects(); App.tiltTarget(null); }
     S.screen = id;
     if (tg) { try { id === 'start' ? tg.BackButton.hide() : tg.BackButton.show(); } catch (e) {} }
   }
   function back() {
-    closeSheets();
-    if (S.screen === 'reveal') { if (S.idx > 0) go(S.idx - 1); else show('pack'); }
+    if ($('.sheet.on')) return closeSheets();
+    if (S.screen === 'loading') return cancel();
+    if (S.screen === 'reveal') { if (S.idx > 0) go(S.idx - 1); else { preparePack(); show('pack'); } }
     else if (S.screen === 'final' || S.screen === 'pack') show('start');
   }
 
@@ -52,24 +62,26 @@
     if (it.big && n <= 6) return 'big';
     return n <= 8 ? '' : n <= 12 ? 'l2' : 'l3';
   }
-  function cardHTML(it, deck) {
+  function cardHTML(it, deck, animate = false) {
     const R = CFG.rarities[it.rarity];
+    const value = animate && !reduced.matches && /^[\d\s:]+(?:\s[а-яё]+)?$/i.test(it.value) ? esc(it.value).replace(/\d/g, digit =>
+      `<span class="digit"><b data-prev="${(+digit + 9) % 10}">${digit}</b></span>`
+    ) : esc(it.value);
     let extra = '';
     if (it.bars) extra = it.bars.slice(0, 4).map((b) => `<div class="c-bar"><span>${esc(b.label)}</span><i><b style="width:${Math.max(4, b.pct)}%"></b></i><em>${esc(b.val)}</em></div>`).join('');
     else if (it.hours) extra = `<div class="c-hours">${it.hours.map((h) => `<i class="${h === 1 ? 'pk' : ''}" style="height:${Math.max(4, h * 100)}%"></i>`).join('')}</div>`;
     else if (it.rows) extra = `<div class="c-rows">${it.rows.slice(-4).map(([a, b]) => `<span>${esc(a)}</span><b>${esc(b)}</b>`).join('')}</div>`;
-    return `<div class="card r-${it.rarity}"><div class="in">
+    return `<div class="card r-${it.rarity}" style="--art:url('${new URL(App.art(it.id), document.baseURI).href}')"><div class="in"><div class="card-art"></div>
       <div class="c-top"><span class="pill">${App.icon('star')}${R.label}</span><span class="c-no">№${it.no} из ${deck.items.length}</span></div>
-      <div class="c-ic">${App.icon(it.icon)}</div>
-      <div class="c-title">${esc(it.title)}</div>
-      <div class="c-val ${valClass(it)}">${esc(it.value)}</div>
+      <div class="c-title">${App.icon(it.icon)}${esc(it.title)}</div>
+      <div class="c-val ${valClass(it)}">${value}</div>
       <div class="c-cap">${esc(it.caption)}</div>
       <div class="c-extra">${extra || (it.foot ? `<div class="c-sub">${esc(it.foot)}</div>` : '')}</div>
       <div class="c-foot"><span class="nm">${esc(CFG.name)}</span><span>${esc(deck.period.text)}</span></div>
     </div><div class="holo"></div><div class="glare"></div></div>`;
   }
   function bubble(m, deck, rc) {
-    const group = deck.type === 'group';
+    const group = deck.type === 'group' || !deck.me;
     const name = group && !m.own ? `<span class="nm" style="color:${App.nameColor(m.from)}">${esc(m.from)}</span>` : '';
     const tm = `<span class="tm">${App.hm(m.t)}${m.own ? App.icon('check2') : ''}</span>`;
     const cls = 'bub ' + (m.own ? 'out' : 'in') + (m.hl ? ' hl' : '');
@@ -86,11 +98,11 @@
   function momentHTML(it, deck) {
     const R = CFG.rarities[it.rarity];
     const group = deck.type === 'group';
-    const peer = group ? deck.title : deck.other || deck.title;
-    const sub = group ? deck.people.length + ' ' + App.plural(deck.people.length, 'участник', 'участника', 'участников') : 'был(а) недавно';
+    const peer = deck.title || deck.other;
+    const sub = group ? deck.people.length + ' ' + App.plural(deck.people.length, 'участник', 'участника', 'участников') : it.date;
     let delay = 0;
     let day = '';
-    const bubs = it.lines.map((m) => { const dd = App.dLong(m.t); const sep = dd !== day ? '<div class="ph-date">' + esc(dd) + '</div>' : ''; day = dd; return sep + bubble(m, deck).replace('class="bub', `style="animation-delay:${(delay += 0.12).toFixed(2)}s" class="bub`); }).join('');
+    const bubs = it.lines.map((m) => { const dd = App.dLong(m.t); const sep = dd !== day ? '<div class="ph-date">' + esc(dd) + '</div>' : ''; day = dd; return sep + bubble(m, deck).replace('class="bub', `style="animation-delay:${(delay += 0.05).toFixed(2)}s" class="bub`); }).join('');
     return `<div class="moment" style="--rc:${R.color}">
       <div class="mo-head"><span class="pill" style="--rc:${R.color}">${App.icon('star')}Момент · ${R.label}</span><h2>${esc(it.title)}</h2><p>${esc(it.caption)}</p></div>
       <div class="phone">
@@ -100,42 +112,173 @@
       </div></div>`;
   }
 
-  /* ---------- сборка колоды ---------- */
+  /* ---------- импорт и выбор периода ---------- */
+  const dayInput = (t) => {
+    const d = new Date(t);
+    return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-');
+  };
+
   function setLoaded() {
-    const box = $('#loaded');
-    document.getElementById('buildBtn').style.display = S.chat ? '' : 'none';
-    if (!S.chat) { box.classList.remove('on'); return; }
-    box.classList.add('on');
-    $('#loadedName').textContent = S.chat.title + (S.chat.demo ? ' (демо)' : '');
-    $('#loadedInfo').textContent = App.num(S.chat.msgs.length) + ' ' + App.plural(S.chat.msgs.length, 'сообщение', 'сообщения', 'сообщений') + ' · ' + App.dLong(S.chat.msgs[0].t) + ' — ' + App.dLong(S.chat.msgs[S.chat.msgs.length - 1].t);
-    const toISO = (t) => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
-    const a = toISO(S.chat.msgs[0].t), b = toISO(S.chat.msgs[S.chat.msgs.length - 1].t);
-    $('#dFrom').min = $('#dTo').min = a; $('#dFrom').max = $('#dTo').max = b;
-    if (!$('#dFrom').value) $('#dFrom').value = a;
-    if (!$('#dTo').value) $('#dTo').value = b;
+    const c = S.chat;
+    $('#buildBtn').hidden = !c;
+    $('#loaded').classList.toggle('on', !!c);
+    $('#uploadBtn').className = 'btn ' + (c ? 'ghost' : 'main');
+    $('#uploadBtn').lastChild.textContent = c ? 'Загрузить другой чат' : 'Загрузить чат';
+    $('#loadedName').textContent = c ? c.title + (c.demo ? ' (демо)' : '') : '';
+    $('#loadedInfo').textContent = c ? App.num(c.count) + ' ' + App.plural(c.count, 'сообщение', 'сообщения', 'сообщений') + ' · ' + App.dLong(c.first) + ' — ' + App.dLong(c.last) : '';
   }
-  function showErr(t) { const e = $('#err'); e.textContent = t || ''; e.classList.toggle('on', !!t); }
+
+  function periodMenu() {
+    const c = S.chat, p = S.period;
+    const last = c && new Date(c.last);
+    const labels = {
+      year: last ? String(last.getFullYear()) : 'Год последнего сообщения',
+      month: last ? App.MONTHS[last.getMonth()] + ' ' + last.getFullYear() : 'Месяц последнего сообщения',
+    };
+    $('#chips').innerHTML = Object.entries(CFG.periods).map(([k, label]) =>
+      `<button class="choice" data-p="${k}" aria-pressed="${p.kind === k}"><span>${esc(label)}${labels[k] ? '<small>' + labels[k] + '</small>' : ''}</span>${App.icon('check')}</button>`
+    ).join('');
+    $('#dates').hidden = p.kind !== 'custom';
+    $('#dFrom').value = p.from || (c ? dayInput(c.first) : '');
+    $('#dTo').value = p.to || (c ? dayInput(c.last) : '');
+    showErr('', '#dateErr');
+    openSheet('#periodSheet');
+  }
+
+  function setPeriod(period) {
+    S.period = period;
+    const date = s => s.split('-').reverse().join('.');
+    $('#periodLabel').textContent = period.kind === 'custom' ? date(period.from) + ' – ' + date(period.to) : CFG.periods[period.kind];
+    showErr();
+    closeSheets();
+  }
+
+  function showErr(message, id = '#err') {
+    const el = $(id);
+    el.textContent = message || '';
+    el.classList.toggle('on', !!message);
+    if (message) el.scrollIntoView({ block: 'nearest' });
+  }
+
+  let source = null;
+  function clearResults() {
+    S.deck = null;
+    App.tiltTarget(null);
+    for (const el of $$('#slot, #itemBox, #finCards, #finMoments, #finMeta, #revMeta, #packMeta, #live')) el.replaceChildren();
+    $('#itemShare').onclick = null;
+    $('#showTitle').checked = false;
+    releaseShare();
+  }
+
+  function forget() {
+    source?.close();
+    source = S.chat = null;
+    S.busy = false;
+    clearResults();
+    setLoaded();
+    setPeriod({ kind: 'all' });
+    $('#dFrom').value = $('#dTo').value = '';
+    $('#pasted').value = '';
+    show('start');
+  }
 
   async function build() {
     if (!S.chat || S.busy) return;
-    S.busy = true; showErr('');
+    const current = source;
+    S.busy = true;
+    showErr();
+    $('#loadText').textContent = 'Собираем карты…';
     show('loading');
-    const steps = ['Тасуем колоду…', 'Считаем слова…', 'Ищем самые милые сообщения…', 'Проверяем ночные переписки…', 'Печатаем карты…'];
-    let k = 0; $('#loadText').textContent = steps[0];
-    const iv = setInterval(() => { k = (k + 1) % steps.length; $('#loadText').textContent = steps[k]; }, 520);
-    await new Promise((r) => setTimeout(r, 900));
     try {
-      if (S.period.kind === 'custom') S.period.from = $('#dFrom').value, S.period.to = $('#dTo').value;
-      S.deck = App.buildDeck(S.chat, S.period);
+      const deck = await current.run({ period: S.period, winter: !!App.skin.winter });
+      if (source !== current) return;
+      clearResults();
+      S.deck = deck;
       preparePack();
-      clearInterval(iv); show('pack');
-    } catch (e) {
-      clearInterval(iv); show('start'); showErr(e.message || 'Не получилось посчитать. Попробуй другой период.');
+      show('pack');
+    } catch (error) {
+      if (source !== current) return;
+      show('start');
+      showErr(error.message || 'Не получилось посчитать. Попробуй другой период.');
+    } finally {
+      if (source === current) S.busy = false;
     }
+  }
+
+  let pending = null;
+  function discardPending() {
+    pending?.close();
+    pending = S.chats = null;
+    $('#findChat').value = '';
+    $('#chatList').replaceChildren();
+  }
+
+  function cancel() {
+    $('#pasted').value = '';
+    if (!pending) return forget();
+    discardPending();
     S.busy = false;
+    show('start');
+  }
+
+  function listChats(limit = 50) {
+    const q = $('#findChat').value.trim().toLowerCase();
+    const matches = [];
+    for (const [index, c] of S.chats.entries()) {
+      if (!c.title.toLowerCase().includes(q)) continue;
+      if (matches.length >= limit) { matches.push(''); break; }
+      matches.push(`<button data-c="${index}"><span class="ava">${esc(App.initials(c.title))}</span><span>${esc(c.title)}<br><small>${App.num(c.count)} ${App.plural(c.count, 'сообщение', 'сообщения', 'сообщений')} · ${c.type === 'group' ? 'группа' : 'диалог'}</small></span></button>`);
+    }
+    $('#chatList').innerHTML = matches.join('') || 'Нет совпадений';
+    $('#moreChats').hidden = matches.length <= limit;
+    $('#moreChats').onclick = () => listChats(limit + 50);
+  }
+
+  async function loadChat(job) {
+    if (S.busy) return;
+    S.busy = true;
+    showErr();
+    const selecting = job.select != null;
+    if (!selecting) pending = App.openAnalysis();
+    const current = pending;
+    closeSheets(true);
+    $('#loadText').textContent = job.demo ? 'Открываем демо…' : 'Читаем сообщения…';
+    show('loading');
+    try {
+      const chats = await current.run(job);
+      if (pending !== current) return;
+      S.busy = false;
+      if (chats.length > 1) {
+        S.chats = chats;
+        listChats();
+        show('start');
+        openSheet('#chatSheet');
+        return;
+      }
+      source?.close();
+      source = pending;
+      pending = null;
+      discardPending();
+      S.chat = chats[0];
+      $('#pasted').value = '';
+      setLoaded();
+      build();
+    } catch (error) {
+      if (pending !== current) return;
+      cancel();
+      if (job.text) { $('#pasted').value = job.text; openSheet('#pasteSheet'); }
+      showErr(error.message, job.text ? '#pasteErr' : '#err');
+    }
+  }
+
+  function handleFiles(files) {
+    if (files?.length) loadChat({ files: [...files] });
   }
 
   /* ---------- пачка ---------- */
+  let openTimer, burstTimer, buzzTimer;
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  function clearEffects() { clearTimeout(burstTimer); clearTimeout(buzzTimer); }
   let hold = { p: 0, down: false, done: false, last: 0, ticks: 0 };
   function zigzag() {
     const y = 18, n = 16, pts = [];
@@ -146,6 +289,8 @@
   }
   function preparePack() {
     const d = S.deck;
+    const scenes = new Set(d.items.filter(it => it.type === 'card').map(it => App.art(it.id)));
+    for (const src of scenes) { const image = new Image(); image.src = src; }
     const nc = d.items.filter((i) => i.type === 'card').length, nm = d.items.length - nc;
     $('#packMeta').textContent = d.title + ' · ' + d.period.text;
     $('#packTitle').textContent = fmt(App.skin.packTitle);
@@ -158,9 +303,8 @@
     zigzag();
   }
   function holdStart(e) {
-    if (hold.done || S.screen !== 'pack') return;
-    if (e && e.type === 'pointerdown') { try { e.target.setPointerCapture(e.pointerId); } catch (x) {} }
-    if (!App.gyroOn && App.gyroNeedsPermission()) App.enableGyro(); // iOS: разрешение только по жесту
+    if (hold.done || hold.down || S.screen !== 'pack' || (e && e.button !== 0)) return;
+    if (e && e.type === 'pointerdown') { try { $('#packEl').setPointerCapture(e.pointerId); } catch (x) {} }
     hold.down = true; $('#packEl').classList.add('hold');
     $('#packHint').innerHTML = '<span class="dot"></span>Держи…';
     if (!hold.raf) { hold.last = performance.now(); hold.raf = requestAnimationFrame(holdLoop); }
@@ -171,10 +315,10 @@
     hold.p = hold.down ? Math.min(1, hold.p + dt / CFG.holdMs) : Math.max(0, hold.p - dt / (CFG.holdMs * 0.6));
     const p = hold.p, st = $('.pk-stage'), pk = $('#packEl');
     st.style.setProperty('--p', p.toFixed(3));
-    const amp = p * p * 9;
+    const amp = reduced.matches ? 0 : p * p * 9;
     pk.style.setProperty('--sx', ((Math.random() - 0.5) * amp).toFixed(1) + 'px');
     pk.style.setProperty('--sy', ((Math.random() - 0.5) * amp).toFixed(1) + 'px');
-    pk.style.setProperty('--sr', ((Math.random() - 0.5) * p * 4).toFixed(2) + 'deg');
+    pk.style.setProperty('--sr', ((Math.random() - 0.5) * amp * .45).toFixed(2) + 'deg');
     const tick = Math.floor(p * 5);
     if (hold.down && tick > hold.ticks) { App.buzz(tick > 3 ? 'medium' : 'light'); }
     hold.ticks = tick;
@@ -191,8 +335,8 @@
     App.burst(r.left + r.width / 2, r.top + r.height * 0.18, 110, [App.skin.accent, App.skin.accent2, '#ffffff', '#ffc94a'], 1.2);
     App.buzz('heavy');
     const fl = $('#flash');
-    fl.animate([{ opacity: 0.95 }, { opacity: 0 }], { duration: 700, easing: 'ease-out' });
-    setTimeout(() => { S.idx = -1; renderSegs(); show('reveal'); go(0); }, 1250);
+    if (!reduced.matches) fl.animate([{ opacity: 0.72 }, { opacity: 0 }], { duration: 390, easing: 'ease-out' });
+    openTimer = setTimeout(() => { S.idx = -1; renderSegs(); show('reveal'); go(0); }, reduced.matches ? 0 : 620);
   }
 
   /* ---------- раскрытие карт ---------- */
@@ -201,9 +345,13 @@
     const d = S.deck;
     if (i >= d.items.length) return finale();
     if (i < 0) return;
+    generation++;
+    clearEffects();
     const fwd = i > S.idx;
     S.idx = i;
     const it = d.items[i];
+    $('#live').textContent = it.title + '. ' + (it.value || it.caption);
+    $('#reveal').style.setProperty('--aura', CFG.rarities[it.rarity].color);
     $$('#segs i').forEach((s, k) => { s.className = k < i ? 'done' : k === i ? 'now' : ''; });
     const stage = $('#stage'), slot = $('#slot');
     stage.classList.remove('glory', 'glow-rare');
@@ -211,16 +359,16 @@
     if (it.type === 'card') {
       const anim = fwd ? 'e-' + it.rarity : 'e-common';
       slot.innerHTML = `<div class="tilt" id="tilt"><div class="flip ${anim}">
-        <div class="face back"></div><div class="face front">${cardHTML(it, d)}</div></div>
-        ${it.rarity === 'legendary' && fwd ? '<div class="r-tag">Легендарная карта</div>' : ''}</div>`;
+        <div class="face back"></div><div class="face front">${cardHTML(it, d, fwd)}</div></div>
+        </div>`;
       App.tiltTarget($('#tilt'));
       if (fwd && it.rarity === 'legendary') {
         stage.classList.add('glory');
-        setTimeout(() => { App.buzz('heavy'); }, 300);
-        setTimeout(() => { const r = $('#tilt') && $('#tilt').getBoundingClientRect(); if (r) App.burst(r.left + r.width / 2, r.top + r.height / 2, 140, ['#ffc94a', '#fff3c4', '#ff8a00', '#ffffff'], 1.3); App.buzz('success'); }, 1650);
+        buzzTimer = setTimeout(() => App.buzz('heavy'), 180);
+        burstTimer = setTimeout(() => { const r = $('#tilt') && $('#tilt').getBoundingClientRect(); if (r) App.burst(r.left + r.width / 2, r.top + r.height / 2, 140, ['#ffc94a', '#fff3c4', '#ff8a00', '#ffffff'], 1.3); App.buzz('success'); }, 535);
       } else if (fwd && it.rarity === 'rare') {
         stage.classList.add('glow-rare');
-        setTimeout(() => { const r = $('#tilt') && $('#tilt').getBoundingClientRect(); if (r) App.burst(r.left + r.width / 2, r.top + r.height / 2, 50, ['#5cc8ff', '#c8f0ff', '#9966ff'], 0.8); App.buzz('medium'); }, 1150);
+        burstTimer = setTimeout(() => { const r = $('#tilt') && $('#tilt').getBoundingClientRect(); if (r) App.burst(r.left + r.width / 2, r.top + r.height / 2, 50, ['#5cc8ff', '#c8f0ff', '#9966ff'], 0.8); App.buzz('medium'); }, 355);
       } else App.buzz('light');
       $('#hint').innerHTML = App.gyroOn ? 'Наклоняй телефон — карта ловит свет' : App.gyroNeedsPermission() ? '<button id="gyroBtn">Включить блик от наклона</button>' : 'Проведи пальцем по карте — увидишь блик';
       const gb = $('#gyroBtn'); if (gb) gb.onclick = async (e) => { e.stopPropagation(); if (await App.enableGyro()) { $('#hint').textContent = 'Наклоняй телефон — карта ловит свет'; App.recenterGyro(); } else $('#hint').textContent = 'Наклон не разрешён — проведи пальцем по карте'; };
@@ -228,9 +376,9 @@
       slot.innerHTML = momentHTML(it, d);
       App.tiltTarget(null);
       if (it.rarity === 'legendary' && fwd) { stage.classList.add('glow-rare'); App.buzz('medium'); }
-      $('#hint').textContent = 'Реальные сообщения из вашего чата';
+      $('#hint').textContent = d.demo ? 'Пример переписки' : 'Фрагмент переписки';
       const body = $('.ph-body', slot); const hl = $('.hl', slot);
-      if (body && hl) setTimeout(() => body.scrollTo({ top: hl.offsetTop - body.clientHeight / 2, behavior: 'smooth' }), 400);
+      if (body && hl) body.scrollTop = hl.offsetTop - body.clientHeight / 3;
     }
     $('#nextBtn').lastChild.textContent = i === d.items.length - 1 ? 'К коллекции' : 'Дальше';
   }
@@ -242,35 +390,100 @@
     const n = (r) => cards.filter((c) => c.rarity === r).length;
     $('#finTitle').textContent = fmt(App.skin.finale);
     $('#finMeta').textContent = d.title + ' · ' + d.period.text + ' · ' + App.num(d.count) + ' ' + App.plural(d.count, 'сообщение', 'сообщения', 'сообщений');
-    $('#finStats').innerHTML = `<span>${cards.length} ${App.plural(cards.length, 'карта', 'карты', 'карт')}</span><span class="lg">${n('legendary')} ${App.plural(n('legendary'), 'легендарная', 'легендарные', 'легендарных')}</span><span class="rr">${n('rare')} ${App.plural(n('rare'), 'редкая', 'редкие', 'редких')}</span><span>${mos.length} ${App.plural(mos.length, 'момент', 'момента', 'моментов')}</span>`;
+    $('#finStats').innerHTML = `<span>${cards.length} ${App.plural(cards.length, 'карта', 'карты', 'карт')}</span><span class="lg">${n('legendary')} ${App.plural(n('legendary'), 'легендарная', 'легендарные', 'легендарных')}</span><span class="rr">${n('rare')} ${App.plural(n('rare'), 'редкая', 'редкие', 'редких')}</span>`;
     const rank = { legendary: 0, rare: 1, common: 2 };
-    $('#finCards').innerHTML = cards.slice().sort((a, b) => rank[a.rarity] - rank[b.rarity]).map((c, k) => `<button class="mini" data-i="${d.items.indexOf(c)}" style="animation-delay:${k * 0.04}s" aria-label="${esc(c.title + ': ' + c.value)}">${cardHTML(c, d)}</button>`).join('');
+    $('#finCards').innerHTML = cards.slice().sort((a, b) => Number(b.id === 'summary') - Number(a.id === 'summary') || rank[a.rarity] - rank[b.rarity]).map((c, k) => `<button class="mini" data-i="${d.items.indexOf(c)}" style="animation-delay:${k * 0.012}s" aria-label="${esc(c.title + ': ' + c.value)}">${cardHTML(c, d)}</button>`).join('');
+    $('#momentsTitle').hidden = !mos.length;
+    $('#momentsTitle').textContent = 'Моменты из чата · ' + mos.length;
     $('#finMoments').innerHTML = mos.map((m) => `<button class="mini mo r-${m.rarity}" data-i="${d.items.indexOf(m)}">${App.icon(m.icon)}${esc(m.title)}<small>${esc(m.date)}</small></button>`).join('');
     show('final');
+    $('#final .scroll').scrollTop = 0;
     App.buzz('success');
   }
 
   /* ---------- шторки ---------- */
-  function openSheet(id) { closeSheets(); $(id).classList.add('on'); }
-  function closeSheets() { $$('.sheet').forEach((s) => s.classList.remove('on')); }
+  let returnFocus = null;
+  function openSheet(id) {
+    if (!$('.sheet.on')) returnFocus = document.activeElement;
+    else closeSheets(false, true);
+    const sheet = $(id);
+    $('.app').inert = true;
+    sheet.setAttribute('aria-modal', 'true');
+    sheet.classList.add('on');
+    $('.pane', sheet).scrollTop = 0;
+    $('button:not([hidden]), textarea, input', sheet)?.focus({ preventScroll: true });
+    try { tg?.BackButton.show(); } catch {}
+  }
+  function closeSheets(keep = false, replacing = false) {
+    const sheet = $('.sheet.on');
+    if (!sheet) return;
+    sheet.classList.remove('on');
+    $('.app').inert = false;
+    if (!keep && sheet.id === 'chatSheet') discardPending();
+    if (!keep && sheet.id === 'pasteSheet') $('#pasted').value = '';
+    if (sheet.id === 'itemSheet') { if (!replacing) generation++; App.tiltTarget(null); }
+    if (sheet.id === 'shareSheet') { releaseShare(); sheet.setAttribute('aria-busy', 'false'); }
+    if (!replacing) returnFocus?.focus({ preventScroll: true });
+    try { if (S.screen === 'start') tg?.BackButton.hide(); } catch {}
+  }
   function openItem(i) {
     const it = S.deck.items[i];
     $('#itemBox').innerHTML = it.type === 'card' ? `<div class="modal-card"><div class="tilt" id="mtilt" style="width:100%">${cardHTML(it, S.deck)}</div></div>` : `<div style="height:62dvh;margin-bottom:14px">${momentHTML(it, S.deck)}</div>`;
     if (it.type === 'card') App.tiltTarget($('#mtilt'));
     $('#itemShare').onclick = () => share(it);
     openSheet('#itemSheet');
+    const body = $('#itemBox .ph-body');
+    if (body) body.scrollTop = $('.hl', body).offsetTop - body.clientHeight / 3;
   }
-  let lastShare = null;
+  let lastShare = null, generation = 0, shareIndex = 0;
+
+  function releaseShare() {
+    generation++;
+    if (lastShare) URL.revokeObjectURL(lastShare.url);
+    $('#shareImg').alt = 'Картинка для сторис';
+    $('#shareImg').removeAttribute('src');
+    lastShare = null;
+  }
+
   async function share(it) {
-    toast('Готовим картинку…');
-    const res = await App.renderShare(it, S.deck);
-    const label = it === 'deck' ? 'Моя переписка в одной колоде' : it.type === 'moment' ? it.title : it.title + ': ' + it.value;
-    const text = label + ' — ' + S.deck.title + ', ' + S.deck.period.text + '. Собрано в «' + CFG.name + '»' + (CFG.shareUrl ? ': ' + CFG.shareUrl : '');
-    lastShare = { ...res, text, file: new File([res.blob], 'koloda-' + Date.now() + '.png', { type: 'image/png' }) };
-    $('#shareImg').src = res.url;
-    $('#shareNative').style.display = navigator.canShare && navigator.canShare({ files: [lastShare.file] }) ? '' : 'none';
-    openSheet('#shareSheet');
-    $('#toast').classList.remove('on');
+    const deck = S.deck;
+    const id = ++generation;
+    const item = it === 'deck' ? deck.items.at(-1) : it;
+    const index = deck.items.indexOf(item);
+    const preview = $('#shareSheet');
+    const update = preview.classList.contains('on');
+    const label = item.type === 'moment' ? item.title : item.title + ' — ' + item.value;
+    const title = $('#showTitle').checked ? deck.title : '';
+    preview.setAttribute('aria-busy', 'true');
+    if (!update) toast('Готовим картинку…');
+    try {
+      const res = await App.renderShare(it, { ...deck, title });
+      if (id !== generation) { URL.revokeObjectURL(res.url); return; }
+      if (lastShare) URL.revokeObjectURL(lastShare.url);
+      const text = label + '. ' + (title ? title + ', ' : '') + deck.period.text + '. Собрано в «' + CFG.name + '»' + (CFG.shareUrl ? ' · ' + CFG.shareUrl : '');
+      const file = new File([res.blob], CFG.name + '-' + (index + 1) + '.png', { type: 'image/png' });
+      lastShare = { ...res, text, file };
+      shareIndex = index;
+      $('#shareCount').textContent = (index + 1) + ' из ' + deck.items.length;
+      $('#shareImg').src = res.url;
+      $('#shareImg').alt = label;
+      $('#shareNative').hidden = !(navigator.share && navigator.canShare?.({ files: [file] }));
+      if (!update) openSheet('#shareSheet');
+      $('#toast').classList.remove('on');
+    } catch {
+      if (id === generation) {
+        if (update) closeSheets();
+        toast('Не удалось создать картинку. Попробуй ещё раз.');
+      }
+    } finally {
+      if (id === generation) preview.setAttribute('aria-busy', 'false');
+    }
+  }
+
+  function chooseShare(step) {
+    const items = S.deck.items;
+    const item = items[(shareIndex + step + items.length) % items.length];
+    share(item.id === 'summary' ? 'deck' : item);
   }
   async function shareNative() {
     try { await navigator.share({ files: [lastShare.file], text: lastShare.text }); } catch (e) { if (e && e.name !== 'AbortError') toast('Не получилось. Сохрани картинку и отправь её сам'); }
@@ -284,21 +497,6 @@
     try { await navigator.clipboard.writeText(lastShare.text); toast('Текст скопирован'); } catch (e) { toast('Не получилось скопировать'); }
   }
 
-  /* ---------- загрузка файла ---------- */
-  async function handleFiles(files) {
-    if (!files || !files.length) return;
-    showErr('');
-    try {
-      const chats = await App.parseFiles(files);
-      if (chats.length === 1) { S.chat = chats[0]; setLoaded(); build(); }
-      else {
-        S.chats = chats.sort((a, b) => b.msgs.length - a.msgs.length);
-        $('#chatList').innerHTML = S.chats.slice(0, 60).map((c, i) => `<button data-c="${i}"><span class="ava">${esc(App.initials(c.title))}</span><span>${esc(c.title)}<br><small>${App.num(c.msgs.length)} сообщений · ${c.type === 'group' ? 'группа' : 'диалог'}</small></span></button>`).join('');
-        openSheet('#chatSheet');
-      }
-    } catch (e) { showErr(e.message); }
-  }
-
   /* ---------- привязка событий ---------- */
   function init() {
     document.title = CFG.name + ' — ' + CFG.hook.toLowerCase();
@@ -308,51 +506,71 @@
     $$('[data-logo]').forEach((e) => (e.innerHTML = App.logo()));
     $$('[data-ic]').forEach((e) => e.insertAdjacentHTML('afterbegin', App.icon(e.dataset.ic)));
 
-    // витрина на главной — три примера карт
-    const fake = { items: new Array(16), period: { text: 'за всё время' } };
-    $('#fan').innerHTML = [
-      { no: 3, rarity: 'rare', icon: 'mic', title: 'Голосовые', value: '214', caption: 'и 31 кружок' },
-      { no: 9, rarity: 'common', icon: 'moon', title: 'Тишина', value: '9 дней', caption: 'и «я скучала»' },
-      { no: 16, rarity: 'legendary', icon: 'quote', title: 'Слово года', value: 'капибара', caption: '692 раза', big: true },
-    ].map((c) => `<div class="fc">${cardHTML(c, fake)}</div>`).join('');
-
-    // скины
     const qs = new URLSearchParams(location.search).get('skin');
-    let skin = qs && CFG.skins[qs] ? qs : CFG.skin;
-    try { const saved = localStorage.getItem('koloda-skin'); if (!qs && saved && CFG.skins[saved]) skin = saved; } catch (e) {}
-    $('#skins').innerHTML = Object.entries(CFG.skins).map(([k, s]) => `<button class="skin" data-skin="${k}" style="background:${s.accent}" aria-label="${esc(s.title)}" title="${esc(s.title)}"></button>`).join('');
-    $('#skins').hidden = !CFG.showSkinPicker;
-    $('#skins').onclick = (e) => { const b = e.target.closest('.skin'); if (!b) return; applySkin(b.dataset.skin); try { localStorage.setItem('koloda-skin', b.dataset.skin); } catch (x) {} toast('Оформление: ' + CFG.skins[b.dataset.skin].title); };
-    applySkin(skin);
+    let skin = qs || CFG.skin;
+    try { if (!qs) skin = localStorage.getItem('koloda-skin') || skin; } catch {}
+    $('#skins').innerHTML = Object.entries(CFG.skins).map(([k, s]) =>
+      `<button class="choice skin" data-skin="${k}"><i style="--color:${s.accent}"></i><span>${esc(s.title)}</span>${App.icon('check')}</button>`
+    ).join('');
+    $('#skinBtn').hidden = !CFG.showSkinPicker;
+    $('#skinBtn').onclick = () => openSheet('#skinSheet');
+    $('#skins').onclick = (e) => {
+      const b = e.target.closest('.skin');
+      if (!b) return;
+      applySkin(b.dataset.skin);
+      try { localStorage.setItem('koloda-skin', b.dataset.skin); } catch {}
+      closeSheets();
+    };
+    applySkin(Object.hasOwn(CFG.skins, skin) ? skin : CFG.skin);
 
-    // период
-    $('#chips').innerHTML = Object.entries(CFG.periods).map(([k, v]) => `<button class="chip" data-p="${k}" aria-pressed="${k === 'all'}">${v}</button>`).join('');
+    $('#periodBtn').onclick = periodMenu;
     $('#chips').onclick = (e) => {
-      const b = e.target.closest('.chip'); if (!b) return;
-      S.period = { kind: b.dataset.p };
-      $$('.chip').forEach((c) => c.setAttribute('aria-pressed', String(c === b)));
-      $('#dates').classList.toggle('on', b.dataset.p === 'custom');
+      const b = e.target.closest('[data-p]');
+      if (!b) return;
+      if (b.dataset.p !== 'custom') return setPeriod({ kind: b.dataset.p });
+      $$('#chips .choice').forEach(c => c.setAttribute('aria-pressed', String(c === b)));
+      $('#dates').hidden = false;
+      $('#applyDates').scrollIntoView({ block: 'nearest' });
+    };
+    $('#applyDates').onclick = () => {
+      const from = $('#dFrom').value, to = $('#dTo').value;
+      if (!from || !to) return showErr('Выбери обе даты.', '#dateErr');
+      if (from > to) return showErr('Начало периода должно быть раньше конца.', '#dateErr');
+      setPeriod({ kind: 'custom', from, to });
     };
 
-    // файлы
     $('#file').onchange = (e) => { handleFiles(e.target.files); e.target.value = ''; };
-    $('#uploadBtn').onclick = () => $('#file').click();
-    $('#demoBtn').onclick = () => { S.chat = App.demo.personal(); setLoaded(); build(); };
-    $('#demoGroup').onclick = () => { S.chat = App.demo.group(); setLoaded(); build(); };
+    $('#uploadBtn').onclick = $('#chooseFile').onclick = () => $('#file').click();
+    $('#demoMenu').onclick = () => openSheet('#demoSheet');
+    $('#demoBtn').onclick = $('#demoPersonal').onclick = () => loadChat({ demo: 'personal' });
+    $('#demoGroup').onclick = () => loadChat({ demo: 'group' });
     $('#buildBtn').onclick = build;
-    $('#forget').onclick = () => { S.chat = null; S.deck = null; setLoaded(); };
+    $('#forget').onclick = forget;
+    $('#cancel').onclick = cancel;
     $('#howBtn').onclick = () => openSheet('#howSheet');
-    $('#chatList').onclick = (e) => { const b = e.target.closest('[data-c]'); if (!b) return; S.chat = S.chats[+b.dataset.c]; S.chats = null; closeSheets(); setLoaded(); build(); };
+    $('#pasteBtn').onclick = () => { showErr('', '#pasteErr'); openSheet('#pasteSheet'); $('#pasted').focus(); };
+    $('#useText').onclick = () => {
+      const text = $('#pasted').value.trim();
+      if (!text) return showErr('Сначала вставь сообщения.', '#pasteErr');
+      loadChat({ text });
+    };
+    $('#findChat').oninput = () => listChats();
+    $('#chatList').onclick = (e) => {
+      const b = e.target.closest('[data-c]');
+      if (b) loadChat({ select: +b.dataset.c });
+    };
     const app = $('.app');
     addEventListener('dragover', (e) => { e.preventDefault(); app.classList.add('dragging'); });
     addEventListener('dragleave', (e) => { if (!e.relatedTarget) app.classList.remove('dragging'); });
-    addEventListener('drop', (e) => { e.preventDefault(); app.classList.remove('dragging'); if (S.screen === 'start') handleFiles(e.dataTransfer.files); });
+    addEventListener('drop', (e) => { e.preventDefault(); app.classList.remove('dragging'); if (S.screen === 'start' && !$('.sheet.on')) handleFiles(e.dataTransfer.files); });
 
     // пачка
     const pk = $('#packEl');
     pk.addEventListener('pointerdown', holdStart);
     pk.addEventListener('pointerup', holdEnd);
     pk.addEventListener('pointercancel', holdEnd);
+    pk.addEventListener('lostpointercapture', () => { if (hold.down) holdEnd(); });
+    addEventListener('blur', () => { if (hold.down) holdEnd(); });
     pk.addEventListener('contextmenu', (e) => e.preventDefault());
     pk.addEventListener('keydown', (e) => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); holdStart(); } });
     pk.addEventListener('keyup', (e) => { if (e.key === ' ' || e.key === 'Enter') holdEnd(); });
@@ -379,7 +597,7 @@
     $('#revBack').onclick = back;
     $('#revSkip').onclick = finale;
     addEventListener('keydown', (e) => {
-      if (S.screen === 'reveal') { if (e.key === 'ArrowRight') go(S.idx + 1); if (e.key === 'ArrowLeft') go(S.idx - 1); }
+      if (S.screen === 'reveal' && !$('.sheet.on')) { if (e.key === 'ArrowRight') go(S.idx + 1); if (e.key === 'ArrowLeft') go(S.idx - 1); }
       if (e.key === 'Escape') { if ($('.sheet.on')) closeSheets(); else back(); }
     });
 
@@ -387,26 +605,42 @@
     $('#final').addEventListener('click', (e) => { const b = e.target.closest('[data-i]'); if (b && b.closest('.grid')) openItem(+b.dataset.i); });
     $('#shareDeck').onclick = () => share('deck');
     $('#replay').onclick = () => { preparePack(); show('pack'); };
-    $('#again').onclick = () => { show('start'); };
+    $('#again').onclick = () => { show('start'); periodMenu(); };
     $('#finBack').onclick = back;
 
     // шторки
     $$('.sheet').forEach((s) => s.addEventListener('click', (e) => { if (e.target === s || e.target.closest('[data-close]')) closeSheets(); }));
+    $('#sharePrev').onclick = () => chooseShare(-1);
+    $('#shareNext').onclick = () => chooseShare(1);
+    $('#showTitle').onchange = () => chooseShare(0);
+    let startX;
+    $('#shareImg').addEventListener('touchstart', e => { startX = e.touches[0].clientX; }, { passive: true });
+    $('#shareImg').addEventListener('touchend', e => {
+      const delta = e.changedTouches[0].clientX - startX;
+      if (Math.abs(delta) > 45) chooseShare(delta < 0 ? 1 : -1);
+    });
     $('#shareNative').onclick = shareNative;
     $('#shareSave').onclick = download;
     $('#shareCopy').onclick = copyText;
 
-    // Telegram Mini App
-    if (tg) {
+    // SDK может загрузиться до или после интерфейса.
+    function attachTelegram() {
+      tg = window.Telegram?.WebApp;
+      if (!tg) return;
       try {
-        tg.ready(); tg.expand();
-        tg.disableVerticalSwipes && tg.disableVerticalSwipes();
+        tg.ready();
+        tg.expand();
+        tg.disableVerticalSwipes?.();
         tg.BackButton.onClick(back);
         document.documentElement.classList.add('tg');
-      } catch (e) {}
+        if ($('.sheet.on') || S.screen !== 'start') tg.BackButton.show();
+        else tg.BackButton.hide();
+        applySkin(App.skinName);
+      } catch { /* В старых клиентах часть методов недоступна. */ }
     }
+    if (window.Telegram?.WebApp) attachTelegram();
+    else $('#telegram-sdk')?.addEventListener('load', attachTelegram, { once: true });
     show('start');
   }
-  App._dbg = { S, go, finale, tear, share };
   init();
 })();
