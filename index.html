@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0f0e13">
+<title>Карточки из переписки</title>
+<meta name="claude:search" content="Мобильное веб-приложение, которое превращает экспорт переписки из Telegram в коллекционную колоду карт. Пользователь загружает файл или включает демо, зажимает фольгированную пачку, и выпадают карты разной редкости: слово периода, кто пишет первым, голосовые, ночные сообщения, самые милые и рискованные моменты в виде экрана мессенджера. Всё считается в браузере, картинки для сторис делаются на устройстве. Похоже на итоги года в стиле Wrapped и открытие паков коллекционных карт.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=Unbounded:wght@600;700;800&display=swap">
+<link rel="stylesheet" href="src/styles.css">
+<script>
+  // Telegram Mini App: скрипт клиента подключается только внутри Telegram
+  if (/tgWebApp/.test(location.hash + location.search)) document.write('<script src="https://telegram.org/js/telegram-web-app.js"><\/script>');
+</script>
+</head>
+<body>
+<canvas id="fx"></canvas>
+<div id="flash"></div>
+
+<div class="app">
+  <div class="drop">Отпусти файл</div>
+
+  <!-- 1. Старт -->
+  <section class="screen scroll" id="start" aria-label="Главный экран">
+    <div class="top-row">
+      <div class="brand"><span data-logo></span><span data-c="name"></span></div>
+      <button class="link" id="howBtn" data-ic="help">Как выгрузить</button>
+    </div>
+    <div class="hero" aria-hidden="true"><div class="fan" id="fan"></div></div>
+    <h1 data-c="hook"></h1>
+    <p class="lead" data-c="lead"></p>
+
+    <div class="loaded" id="loaded">
+      <div class="grow"><b id="loadedName"></b><span id="loadedInfo"></span></div>
+      <button class="icon-btn" id="forget" aria-label="Забыть чат" data-ic="close"></button>
+    </div>
+
+    <div class="chips" id="chips" role="group" aria-label="Период"></div>
+    <div class="dates" id="dates">
+      <label>С <input type="date" id="dFrom"></label>
+      <label>По <input type="date" id="dTo"></label>
+    </div>
+    <p class="err" id="err" role="alert"></p>
+
+    <div class="cta">
+      <button class="btn main" id="uploadBtn" data-ic="upload">Загрузить экспорт чата</button>
+      <input type="file" id="file" accept=".json,.html,.htm,application/json,text/html" multiple hidden>
+      <div class="demo-row">
+        <button class="btn ghost" id="demoBtn" data-ic="play">Попробовать на демо</button>
+        <button class="link" id="demoGroup">или демо группового чата</button>
+      </div>
+      <button class="btn ghost" id="buildBtn" data-ic="refresh" style="display:none">Собрать колоду</button>
+    </div>
+
+    <div class="privacy" data-ic="lock"><span data-c="privacy"></span></div>
+    <div class="below">
+      <span class="link" style="pointer-events:none">Оформление</span>
+      <div class="skins" id="skins"></div>
+    </div>
+  </section>
+
+  <!-- загрузка -->
+  <section class="screen" id="loading" aria-live="polite">
+    <div class="shuffle"><div class="back"></div><div class="back"></div><div class="back"></div></div>
+    <div id="loadText"></div>
+    <p class="lead" style="margin:0">Считаем прямо на твоём устройстве</p>
+  </section>
+
+  <!-- 2. Пачка -->
+  <section class="screen" id="pack">
+    <div class="bar"><button class="icon-btn" id="packBack" aria-label="Назад" data-ic="back"></button><div class="meta" id="packMeta"></div><span style="width:44px"></span></div>
+    <div class="pk-stage">
+      <div class="pk-glow"></div>
+      <div class="pack" id="packEl" role="button" tabindex="0" aria-label="Зажми, чтобы открыть пачку">
+        <div class="pk-part body"><div class="foil"></div><div class="crimp b"></div>
+          <div class="pk-label"><span data-logo></span><div class="pt" id="packTitle"></div><div class="ps" id="packSub"></div><div class="pc" id="packCount"></div></div>
+        </div>
+        <div class="pk-part top"><div class="foil"></div><div class="crimp t"></div></div>
+        <div class="seam"></div>
+      </div>
+      <div class="burst-cards"><div class="back"></div><div class="back"></div><div class="back"></div></div>
+      <svg class="ring" viewBox="0 0 100 100" aria-hidden="true"><circle class="rb" cx="50" cy="50" r="46" pathLength="100"/><circle class="rf" cx="50" cy="50" r="46" pathLength="100"/></svg>
+    </div>
+    <p class="pk-hint" id="packHint"></p>
+  </section>
+
+  <!-- 3–4. Карты и моменты -->
+  <section class="screen" id="reveal">
+    <div class="segs" id="segs"></div>
+    <div class="bar"><button class="icon-btn" id="revBack" aria-label="Назад" data-ic="back"></button><div class="meta" id="revMeta"></div><button class="icon-btn" id="revSkip" aria-label="Вся коллекция" data-ic="grid"></button></div>
+    <div class="stage" id="stage"><div class="rays"></div><div class="slot" id="slot"></div></div>
+    <div class="hint" id="hint"></div>
+    <div class="acts">
+      <button class="btn ghost" id="revShare" data-ic="share" aria-label="Поделиться"></button>
+      <button class="btn main" id="nextBtn">Дальше</button>
+    </div>
+  </section>
+
+  <!-- 5. Коллекция -->
+  <section class="screen" id="final">
+    <div class="bar"><button class="icon-btn" id="finBack" aria-label="На главную" data-ic="back"></button><div class="meta"></div><span style="width:44px"></span></div>
+    <div class="scroll">
+      <div class="fin-head"><h1 id="finTitle"></h1><p class="lead" id="finMeta" style="margin-bottom:10px"></p></div>
+      <div class="fin-stats" id="finStats"></div>
+      <div class="grid" id="finCards"></div>
+      <h3>Моменты из чата</h3>
+      <div class="grid" id="finMoments"></div>
+    </div>
+    <div class="fin-acts">
+      <button class="btn main" id="shareDeck" data-ic="share">Поделиться колодой</button>
+      <div class="row">
+        <button class="btn ghost sm" id="replay" data-ic="refresh">Ещё раз</button>
+        <button class="btn ghost sm" id="again" data-ic="calendar">Период</button>
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- шторки -->
+<div class="sheet" id="howSheet" role="dialog" aria-label="Как выгрузить чат">
+  <div class="pane"><div class="grab"></div>
+    <h2>Как выгрузить переписку</h2>
+    <ol class="steps">
+      <li><span><b>Открой Telegram Desktop</b><small>На компьютере, приложение с desktop.telegram.org. В телефоне экспорта нет.</small></span></li>
+      <li><span><b>Открой чат → ⋮ → «Экспорт истории чата»</b><small>Сними галочки с фото, видео и файлов — нужен только текст. Формат: «Машиночитаемый JSON».</small></span></li>
+      <li><span><b>Загрузи result.json сюда</b><small>Можно и HTML-экспорт (messages.html). Файл останется на твоём устройстве.</small></span></li>
+    </ol>
+    <button class="btn main" data-close>Понятно</button>
+  </div>
+</div>
+
+<div class="sheet" id="chatSheet" role="dialog" aria-label="Выбор чата">
+  <div class="pane"><div class="grab"></div>
+    <h2>В архиве несколько чатов</h2>
+    <div class="chats" id="chatList"></div>
+    <button class="btn ghost" data-close>Отмена</button>
+  </div>
+</div>
+
+<div class="sheet" id="shareSheet" role="dialog" aria-label="Поделиться">
+  <div class="pane"><div class="grab"></div>
+    <img class="share-img" id="shareImg" alt="Картинка для сторис">
+    <p class="share-note">Готово для сторис, 1080×1920. Можно зажать картинку и сохранить.</p>
+    <div class="cta">
+      <button class="btn main" id="shareNative" data-ic="share">Поделиться</button>
+      <button class="btn ghost" id="shareSave" data-ic="download">Сохранить картинку</button>
+      <button class="btn ghost sm" id="shareCopy" data-ic="copy">Скопировать подпись</button>
+    </div>
+  </div>
+</div>
+
+<div class="sheet" id="itemSheet" role="dialog" aria-label="Карта">
+  <div class="pane"><div class="grab"></div>
+    <div id="itemBox"></div>
+    <div class="cta">
+      <button class="btn main" id="itemShare" data-ic="share">Поделиться</button>
+      <button class="btn ghost sm" data-close>Закрыть</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status"></div>
+<div class="sr" aria-live="polite" id="live"></div>
+
+<script src="src/config.js"></script>
+<script src="src/fx.js"></script>
+<script src="src/demo.js"></script>
+<script src="src/parse.js"></script>
+<script src="src/stats.js"></script>
+<script src="src/share.js"></script>
+<script src="src/app.js"></script>
+</body>
+</html>

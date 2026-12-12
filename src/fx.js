@@ -1,0 +1,180 @@
+/* Иконки, частицы, вибрация, наклон карты. */
+(function () {
+  const App = (window.App = window.App || {});
+  const CIRCLE = (cx, cy, r) => `M${cx - r} ${cy}a${r} ${r} 0 1 0 ${r * 2} 0a${r} ${r} 0 1 0 -${r * 2} 0`;
+
+  const ICONS = {
+    quote: 'M6 7h5v5c0 3.5-2 5.5-5 6.5M14 7h5v5c0 3.5-2 5.5-5 6.5',
+    calendar: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',
+    stack: 'M5 9h14v11H5zM7 6h10M9 3h6',
+    mute: 'M4 9h4l5-4v14l-5-4H4zM17 9l4 6M21 9l-4 6',
+    spark: 'M12 3v5M12 16v5M3 12h5M16 12h5M6 6l3 3M15 15l3 3M18 6l-3 3M9 15l-3 3',
+    bolt: 'M13 2L4 14h7l-1 8 9-12h-7z',
+    minus: 'M4 12h4M10 12h4M16 12h4',
+    sun: CIRCLE(12, 12, 4.5) + 'M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1',
+    moon: 'M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z',
+    flame: 'M12 22c4 0 7-3 7-7 0-4-3-6-4.5-10-2 2-3 4-3 6-1-1-2-2.2-2-4-3 2-4.5 5-4.5 8 0 4 3 7 7 7z',
+    heart: 'M12 20s-7.5-4.6-7.5-10.2A4.2 4.2 0 0 1 12 7.3a4.2 4.2 0 0 1 7.5 2.5C19.5 15.4 12 20 12 20z',
+    mic: 'M9 5a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0zM5 11a7 7 0 0 0 14 0M12 18v3',
+    pen: 'M4 20l4.5-1L19.5 8 16 4.5 5 15.5zM14 6.5l3.5 3.5',
+    owl: 'M5 4l3 2.5h8L19 4v10a7 7 0 0 1-14 0z' + CIRCLE(9.5, 11, 1.6) + CIRCLE(14.5, 11, 1.6) + 'M11 15.5l1 1 1-1',
+    clock: CIRCLE(12, 12, 9) + 'M12 7v5l3.5 2',
+    smile: CIRCLE(12, 12, 9) + 'M8 14c1 1.5 2.4 2.3 4 2.3s3-.8 4-2.3M9 9.5v.6M15 9.5v.6',
+    emoji: CIRCLE(12, 12, 9) + 'M7.5 13h9a4.5 4.5 0 0 1-9 0zM9 9v.6M15 9v.6',
+    sticker: 'M5 4h10l5 5v11H5zM15 4v5h5M9 14c1.5 1.5 4.5 1.5 6 0',
+    scroll: 'M8 4h10v13a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3v-1h10v1a3 3 0 0 0 3 3M8 4a2 2 0 0 0-2 2v10M11 8h4M11 12h4',
+    dice: 'M5 5h14v14H5zM9 9h.01M15 15h.01M15 9h.01M9 15h.01M12 12h.01',
+    door: 'M6 21V4h12v17M3 21h18M14.5 12.5h.01',
+    lock: 'M6 11h12v9.5H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3',
+    upload: 'M12 16V4M7 9l5-5 5 5M5 20h14',
+    help: CIRCLE(12, 12, 9) + 'M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.6M12 16.8h.01',
+    share: 'M12 15V3M7 8l5-5 5 5M5 12v8h14v-8',
+    back: 'M15 5l-7 7 7 7',
+    close: 'M6 6l12 12M18 6L6 18',
+    refresh: 'M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5',
+    copy: 'M9 9h11v11H9zM5 15V4h11',
+    download: 'M12 4v12M7 11l5 5 5-5M5 20h14',
+    star: 'M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.5 2.9 1-6.1L3.2 9.5l6.1-.9z',
+    check2: 'M2 12.5l4 4 8-8.5M10 16.5l8-8.5',
+    clip: 'M20 11.5l-8 8a5 5 0 0 1-7-7l8.5-8.5a3.4 3.4 0 0 1 4.8 4.8l-8.4 8.4a1.8 1.8 0 0 1-2.6-2.6l7.4-7.4',
+    dots: 'M12 5h.01M12 12h.01M12 19h.01',
+    play: 'M8 5v14l11-7z',
+    grid: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
+    tilt: 'M7 3h10v18H7zM3 8l2 4-2 4M21 8l-2 4 2 4',
+  };
+  App.ICONS = ICONS;
+  App.icon = (n, cls) => `<svg class="i ${cls || ''}" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[n] || ICONS.star}"/></svg>`;
+  App.logo = () => `<svg viewBox="0 0 32 32" aria-hidden="true"><rect x="5" y="6" width="15" height="21" rx="3.5" transform="rotate(-12 12 16)" fill="currentColor" opacity=".35"/><rect x="11" y="4" width="15" height="21" rx="3.5" transform="rotate(8 18 14)" fill="var(--acc)"/><path d="M18.6 9.6l1.3 2.7 3 .4-2.2 2.1.5 3-2.6-1.4-2.7 1.4.5-3-2.2-2.1 3-.4z" fill="#111"/></svg>`;
+
+  /* ---------- вибрация ---------- */
+  App.buzz = function (kind) {
+    const tg = window.Telegram && window.Telegram.WebApp;
+    try {
+      if (tg && tg.HapticFeedback && tg.initData !== undefined) {
+        if (kind === 'success') tg.HapticFeedback.notificationOccurred('success');
+        else tg.HapticFeedback.impactOccurred(kind === 'heavy' ? 'heavy' : kind === 'medium' ? 'medium' : 'light');
+        return;
+      }
+    } catch (e) {}
+    const pat = { light: 8, medium: 18, heavy: [30, 40, 90], success: [20, 60, 40, 60, 120] }[kind] || 10;
+    try { navigator.vibrate && navigator.vibrate(pat); } catch (e) {}
+  };
+
+  /* ---------- частицы ---------- */
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const cv = document.getElementById('fx');
+  const ctx = cv.getContext('2d');
+  let W = 0, H = 0, dpr = 1;
+  const amb = [], burst = [];
+  let mode = 'dust', acc = '#ff6a3d', acc2 = '#ffd6b8';
+  function size() { dpr = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); }
+  addEventListener('resize', size); size();
+
+  function seedAmb() {
+    amb.length = 0;
+    const n = reduce ? 0 : mode === 'confetti' ? 40 : mode === 'snow' ? 70 : 46;
+    for (let i = 0; i < n; i++) amb.push(newAmb(true));
+  }
+  function newAmb(anywhere) {
+    const up = mode === 'dust' || mode === 'hearts' || mode === 'sun';
+    return {
+      x: Math.random() * W, y: anywhere ? Math.random() * H : up ? H + 10 : -10,
+      vx: (Math.random() - 0.5) * 0.3, vy: up ? -(0.15 + Math.random() * 0.45) : 0.4 + Math.random() * 0.9,
+      r: mode === 'snow' ? 1 + Math.random() * 2.6 : mode === 'hearts' ? 5 + Math.random() * 6 : mode === 'confetti' ? 4 + Math.random() * 4 : 0.8 + Math.random() * 2,
+      a: 0.25 + Math.random() * 0.6, rot: Math.random() * 6, vr: (Math.random() - 0.5) * 0.08, ph: Math.random() * 6,
+      c: mode === 'confetti' ? ['#ffb02e', '#ff4f7b', '#5cc8ff', '#7cf29a', '#fff'][i5()] : Math.random() < 0.5 ? acc : acc2,
+    };
+  }
+  const i5 = () => Math.floor(Math.random() * 5);
+  App.setParticles = function (m, a, b) { mode = m; acc = a; acc2 = b; seedAmb(); };
+
+  function heart(x, y, s) {
+    ctx.beginPath(); ctx.moveTo(x, y + s * 0.3);
+    ctx.bezierCurveTo(x, y, x - s * 0.5, y, x - s * 0.5, y + s * 0.3);
+    ctx.bezierCurveTo(x - s * 0.5, y + s * 0.6, x, y + s * 0.8, x, y + s);
+    ctx.bezierCurveTo(x, y + s * 0.8, x + s * 0.5, y + s * 0.6, x + s * 0.5, y + s * 0.3);
+    ctx.bezierCurveTo(x + s * 0.5, y, x, y, x, y + s * 0.3); ctx.fill();
+  }
+
+  App.burst = function (x, y, n, colors, power) {
+    if (reduce) return;
+    power = power || 1;
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2, v = (2 + Math.random() * 9) * power;
+      burst.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 3 * power, r: 2 + Math.random() * 4, life: 1, decay: 0.008 + Math.random() * 0.014, c: colors[i % colors.length], rot: Math.random() * 6, vr: (Math.random() - 0.5) * 0.4, sq: Math.random() < 0.5 });
+    }
+  };
+
+  let t = 0;
+  function frame() {
+    t += 0.016;
+    ctx.clearRect(0, 0, W, H);
+    for (let i = 0; i < amb.length; i++) {
+      const p = amb[i];
+      p.x += p.vx + Math.sin(t + p.ph) * 0.25; p.y += p.vy; p.rot += p.vr;
+      if (p.y < -20 || p.y > H + 20) amb[i] = newAmb(false);
+      ctx.globalAlpha = p.a * (0.6 + 0.4 * Math.sin(t * 2 + p.ph));
+      ctx.fillStyle = p.c;
+      if (mode === 'hearts') { ctx.globalAlpha *= 0.5; heart(p.x, p.y, p.r); }
+      else if (mode === 'confetti') { ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.globalAlpha *= 0.6; ctx.fillRect(-p.r / 2, -p.r / 4, p.r, p.r / 2); ctx.restore(); }
+      else if (mode === 'snow') { ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 7); ctx.fill(); }
+      else { if (mode === 'sun') { ctx.shadowBlur = 12; ctx.shadowColor = p.c; } ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 7); ctx.fill(); ctx.shadowBlur = 0; }
+    }
+    for (let i = burst.length - 1; i >= 0; i--) {
+      const p = burst[i];
+      p.x += p.vx; p.y += p.vy; p.vy += 0.22; p.vx *= 0.985; p.life -= p.decay; p.rot += p.vr;
+      if (p.life <= 0) { burst.splice(i, 1); continue; }
+      ctx.globalAlpha = Math.min(1, p.life * 1.5); ctx.fillStyle = p.c;
+      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot);
+      if (p.sq) ctx.fillRect(-p.r, -p.r / 2, p.r * 2, p.r); else { ctx.beginPath(); ctx.arc(0, 0, p.r * 0.8, 0, 7); ctx.fill(); }
+      ctx.restore();
+    }
+    ctx.globalAlpha = 1;
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+
+  /* ---------- наклон карты: палец/мышь + гироскоп ---------- */
+  let target = null, rx = 0, ry = 0, tx = 0, ty = 0, gyro = false, base = null;
+  App.tiltTarget = (el) => { target = el; };
+  App.pointerTilt = function (e, el) {
+    const r = el.getBoundingClientRect();
+    const px = (e.clientX - r.left) / r.width, py = (e.clientY - r.top) / r.height;
+    if (px < -0.2 || px > 1.2 || py < -0.2 || py > 1.2) { tx = 0; ty = 0; return; }
+    ty = (px - 0.5) * 28; tx = -(py - 0.5) * 28;
+  };
+  App.resetTilt = () => { if (!gyro) { tx = 0; ty = 0; } };
+  function onOrient(e) {
+    if (e.beta == null) return;
+    if (!base) base = { b: e.beta, g: e.gamma };
+    gyro = true;
+    ty = Math.max(-25, Math.min(25, (e.gamma - base.g) * 0.9));
+    tx = Math.max(-25, Math.min(25, -(e.beta - base.b) * 0.7));
+  }
+  App.gyroNeedsPermission = () => typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function';
+  App.enableGyro = async function () {
+    try {
+      if (App.gyroNeedsPermission()) {
+        const res = await DeviceOrientationEvent.requestPermission();
+        if (res !== 'granted') return false;
+      }
+      addEventListener('deviceorientation', onOrient);
+      App.gyroOn = true;
+      return true;
+    } catch (e) { return false; }
+  };
+  App.recenterGyro = () => { base = null; };
+  if (!App.gyroNeedsPermission() && 'DeviceOrientationEvent' in window) { addEventListener('deviceorientation', onOrient); App.gyroOn = true; }
+
+  function tiltLoop() {
+    rx += (tx - rx) * 0.12; ry += (ty - ry) * 0.12;
+    if (target && target.isConnected) {
+      target.style.setProperty('--rx', rx.toFixed(2));
+      target.style.setProperty('--ry', ry.toFixed(2));
+      target.style.setProperty('--mx', (50 + ry * 2).toFixed(1));
+      target.style.setProperty('--my', (50 - rx * 2).toFixed(1));
+    }
+    requestAnimationFrame(tiltLoop);
+  }
+  requestAnimationFrame(tiltLoop);
+})();
