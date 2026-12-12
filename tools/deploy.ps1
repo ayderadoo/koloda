@@ -1,5 +1,5 @@
 ﻿# Публикация на GitHub Pages. Запуск: .\tools\deploy.ps1
-$ErrorActionPreference = 'Stop'
+$ErrorActionPreference = 'Continue'
 $gh = 'C:\Program Files\GitHub CLI\gh.exe'
 Set-Location (Join-Path $PSScriptRoot '..')
 
