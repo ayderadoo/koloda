@@ -48,31 +48,58 @@
   App.ICONS = ICONS;
   App.icon = (n, cls) => `<svg class="i ${cls || ''}" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[n] || ICONS.star}"/></svg>`;
   App.logo = () => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" aria-hidden="true"><rect x="3" y="7" width="21" height="27" rx="5" transform="rotate(-18 13 20)" fill="#8066fc"/><g transform="rotate(12 22 16)"><rect x="11" y="2" width="22" height="29" rx="5.5" stroke="#100e25" stroke-width="1.6" fill="#c2b3ff"/><path d="M22 7q1.2 8 8 9-7 1-8 9-1-8-8-9 7-1 8-9Z" fill="#4932ad"/></g></svg>`;
-  // Имена файлов соответствуют типам карт. Статичный кадр также идёт в сторис.
-  const stickers = new Set([
-    'word', 'peak', 'months', 'total', 'quiet', 'starter', 'speed', 'short',
-    'longday', 'silence', 'streak', 'cuteday', 'voice', 'typos', 'night',
-    'hour', 'laugh', 'emoji', 'sticker', 'longest', 'summary'
-  ]);
-  const themeArt = {
-    newyear: { word: 'winter', pack: 'winter-pack', summary: 'winter-summary',
-      cuteday: 'winter-cute', night: 'winter-night', greetings: 'lights', festive: 'cookies', snow: 'star' },
-    valentine: { word: 'love', pack: 'loveletter', summary: 'kiss', night: 'roses',
-      compliments: 'roses', hearts: 'love', heartStickers: 'cuteday', hugs: 'kiss', loveYou: 'loveletter' },
-    birthday: { word: 'party', pack: 'gift', summary: 'party', night: 'gift',
-      birthdays: 'party', wishes: 'roses', gifts: 'gift' },
-    summer: { word: 'beach', pack: 'party', summary: 'beach', night: 'party',
-      travel: 'beach', outside: 'starter', heat: 'longday' },
-  };
+  // Общие карты сохраняют свой стикер в любой колоде. Обложки и финалы зависят от темы.
   App.stickerSrc = (id, animate = false) => {
-    const base = id === 'pack' ? 'summary' : stickers.has(id) ? id : 'total';
-    const art = themeArt[App.skinName];
-    const key = art && Object.hasOwn(art, id) ? art[id] : base;
+    const themed = (id === 'summary' || id === 'pack') && App.skinName !== 'neutral';
+    const key = themed ? App.skinName + '-' + id : id;
     return 'src/art/emoji/' + key + (animate ? '-anim' : '') + '.webp';
   };
-  App.sticker = (id, animate = true) => {
-    const motion = animate && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    return '<img class="sticker" alt="" draggable="false" src="' + App.stickerSrc(id, motion) + '">';
+  App.sticker = id =>
+    '<img class="sticker" alt="" draggable="false" decoding="async" src="' + App.stickerSrc(id) + '">';
+
+  // Готовим только следующую анимацию. Загрузка в Blob не запускает её до показа карты.
+  let nextSticker, activeSticker;
+  const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  function animation(src) {
+    const controller = new AbortController();
+    const data = fetch(src, { signal: controller.signal })
+      .then(response => response.ok ? response.blob() : null).catch(() => null);
+    return { src, controller, data };
+  }
+  App.prepareSticker = id => {
+    nextSticker?.controller.abort();
+    nextSticker = null;
+    if (!id) return;
+    const poster = new Image();
+    poster.src = App.stickerSrc(id);
+    if (motion.matches || location.protocol === 'file:') return;
+    nextSticker = animation(App.stickerSrc(id, true));
+  };
+  App.playSticker = async (img, id) => {
+    if (motion.matches) return;
+    const src = App.stickerSrc(id, true);
+    if (location.protocol === 'file:') { img.src = src; return; }
+    const pending = nextSticker?.src === src ? nextSticker : animation(src);
+    if (pending === nextSticker) nextSticker = null;
+    if (img.closest('#slot')) {
+      activeSticker?.controller.abort();
+      activeSticker = pending;
+    }
+    const blob = await pending.data;
+    if (activeSticker === pending) activeSticker = null;
+    if (!blob || !img.isConnected || motion.matches) return;
+    const url = URL.createObjectURL(blob);
+    const frame = img.cloneNode(false);
+    frame.src = url;
+    try {
+      await frame.decode();
+      if (!img.isConnected || motion.matches) return;
+      img.replaceWith(frame);
+    } catch {
+      // Сохраняем статичную версию, если WebView не декодировал анимацию.
+    } finally {
+      URL.revokeObjectURL(url);
+    }
   };
 
   /* ---------- вибрация ---------- */

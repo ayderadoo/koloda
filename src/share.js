@@ -93,7 +93,7 @@
     ctx.font = `600 36px ${BODY}`;
     const titles = wrap(ctx, it.title, 658, 2);
     let y = Math.min(646, 945 - area - lines.length * fs * 1.09 - caption.length * 45 - (titles.length - 1) * 43);
-    const size = Math.min(238, y - 145);
+    const size = Math.min(272, y - 145);
     if (art && size > 40) ctx.drawImage(art, (780 - size) / 2, 75 + (y - size) / 2, size, size);
     else icon(ctx, it.icon, 340, y / 2, 100, col);
     ctx.lineWidth = 10; ctx.strokeStyle = col; rr(ctx, 3, 3, 774, 1086, 50); ctx.stroke();
@@ -144,10 +144,11 @@
     ctx.restore();
   }
 
-  function drawMoment(ctx, it, deck) {
+  function drawMoment(ctx, it, deck, art) {
     const col = RC()[it.rarity];
     ctx.textAlign = 'left';
     const x = 110, w = 860;
+    if (art) ctx.drawImage(art, x + w - 122, 240, 122, 122);
     ctx.font = `700 30px ${BODY}`; ctx.fillStyle = col;
     ctx.fillText('Момент · ' + window.CONFIG.rarities[it.rarity].label, x, 330);
     ctx.font = `800 64px ${DISP}`; ctx.fillStyle = '#f6f2ea';
@@ -213,13 +214,13 @@
 
   App.renderShare = async function (it, deck) {
     const item = it === 'deck' ? deck.items.find(c => c.id === 'summary') : it;
-    const art = item.type === 'card' ? await scene(item.id) : null;
+    const art = await scene(item.id);
     if (document.fonts) await document.fonts.ready;
     const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
     const ctx = cv.getContext('2d');
     const col = it === 'deck' ? App.skin.accent : RC()[it.rarity];
     bg(ctx, col); header(ctx, deck);
-    if (item.type === 'moment') drawMoment(ctx, item, deck);
+    if (item.type === 'moment') drawMoment(ctx, item, deck, art);
     else drawCard(ctx, item, deck, art);
     footer(ctx, it === 'deck' ? 'Вот как мы общались' : '');
     const blob = await new Promise(resolve => cv.toBlob(resolve, 'image/png'));

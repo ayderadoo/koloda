@@ -188,3 +188,25 @@ test('У каждой темы свой набор карт и итог', () => 
     assert.equal(deck.items.at(-1).id, 'summary');
   }
 });
+
+test('Стикеры всех 57 позиций имеют постер и равномерные кадры WebP', () => {
+  const fs = require('node:fs');
+  const catalog = require('../src/art/emoji/catalog.json');
+  assert.equal(new Set(catalog.map(item => item.id)).size, 57);
+  for (const { id } of catalog) {
+    const base = __dirname + '/../src/art/emoji/' + id;
+    assert.ok(fs.statSync(base + '.webp').size > 0, id);
+    const data = fs.readFileSync(base + '-anim.webp');
+    let frames = 0;
+    for (let p = 12; p + 8 <= data.length;) {
+      const length = data.readUInt32LE(p + 4);
+      if (data.toString('ascii', p, p + 4) === 'ANMF') {
+        const ms = data.readUIntLE(p + 20, 3);
+        assert.ok(ms === 33 || ms === 34, id + ', кадр ' + frames + ', ' + ms + ' мс');
+        frames++;
+      }
+      p += 8 + length + (length % 2);
+    }
+    assert.ok(frames > 1, id);
+  }
+});

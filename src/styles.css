@@ -92,9 +92,9 @@ svg.i { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-widt
   animation: deal .55s cubic-bezier(.15,.84,.26,1.12) backwards;
 }
 .sample::before { content: ''; position: absolute; inset: 2% 2.8%; border-radius: 7% / 5%; background: radial-gradient(circle at 50% 49%, color-mix(in srgb, var(--metal) 19%, #221943), #17142d 80%); }
-.sample .sticker { width: 59%; position: absolute; left: 20.5%; top: 27%; }
+.sample .sticker { width: 64%; position: absolute; left: 18%; top: 25%; }
 .sample.left .sticker { left: 9%; }
-.sample.right .sticker { left: 31%; }
+.sample.right .sticker { left: 27%; }
 .sample::after { content: '✦'; position: absolute; inset: auto 10% 4%; font-size: 13px; line-height: 1; text-shadow: 0 0 8px currentColor; background: linear-gradient(90deg, transparent,currentColor 33%,transparent 44% 56%,currentColor 67%,transparent) center / 100% 1px no-repeat; }
 .sample.left { --metal: #68c8ff; --light: #3b8dff55; transform: translate(-56%, 13%) rotate(-16deg) scale(.91); }
 .sample.right { --metal: #fd83cc; --light: #ff549c4a; transform: translate(56%, 13%) rotate(16deg) scale(.91); }
@@ -173,7 +173,7 @@ h1 { font: 800 clamp(32px, 9.8vw, 44px)/1.04 var(--display); margin: 0; letter-s
   border-radius: 12px;
 }
 .pack.torn { box-shadow: none; }
-.pack.hold .pk-part::after, .pack.hold .sticker { animation-play-state: paused; }
+.pack.hold .pk-part::after { animation-play-state: paused; }
 .pk-part { position: absolute; inset: 0; }
 .foil {
   position: absolute; inset: 0; border-radius: 10px;
@@ -228,14 +228,13 @@ h1 { font: 800 clamp(32px, 9.8vw, 44px)/1.04 var(--display); margin: 0; letter-s
 .card.r-rare { --rc: var(--rare); }
 .card.r-legendary { --rc: var(--leg); }
 .card::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 .5cqw color-mix(in srgb, var(--rc) 65%, transparent); z-index: 4; }
-.card .in { position: absolute; inset: 0; padding: 0 7cqw 6cqw; display: flex; flex-direction: column; align-items: center; text-align: center; z-index: 2; font-size: 5cqw; }
+.card .in { position: absolute; inset: 0; padding: 16cqw 7cqw 6cqw; display: flex; flex-direction: column; align-items: center; text-align: center; z-index: 2; font-size: 5cqw; }
 .card .in > * { flex: none; }
 .card .in .card-art { display: grid; place-items: center; width: 100%; flex: 0 1 49cqw; margin: auto 0 2cqw; min-height: 12cqw; }
 .sticker { display: block; aspect-ratio: 1; object-fit: contain; }
-.card-art .sticker { width: 34cqw; height: 100%; max-height: 36cqw; }
+.card-art .sticker { width: 40cqw; height: 100%; max-height: 41cqw; min-height: 0; max-width: 100%; }
 .card-art { grid-template-rows: minmax(0, 1fr); }
-.flip .sticker, .sample.center .sticker, .pk-art .sticker { animation: bob 3.1s ease-in-out infinite; }
-@keyframes bob { 0%,100% { transform: rotate(-5deg); } 50% { transform: translateY(-6%) rotate(5deg); } }
+
 .c-top, .c-foot { width: 100%; display: flex; justify-content: space-between; align-items: center; font-size: .78em; font-weight: 650; }
 .c-top { position: absolute; top: 6cqw; width: 88%; text-shadow: 0 1px 4px #100a2c; }
 .pill { display: inline-flex; align-items: center; gap: .35em; padding: .32em .75em; border-radius: 99px; background: #161129bc; color: var(--rc); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rc) 60%, transparent); white-space: nowrap; }
@@ -321,6 +320,7 @@ h1 { font: 800 clamp(32px, 9.8vw, 44px)/1.04 var(--display); margin: 0; letter-s
 /* ---------- момент: экран мессенджера ---------- */
 .moment { width: 100%; min-height: 0; height: 100%; display: flex; flex-direction: column; gap: 12px; animation: eCommon 0.6s both; }
 .mo-head { padding: 0 4px; }
+.mo-head .sticker { float: right; width: clamp(48px, 8dvh, 72px); margin-left: 8px; }
 .mo-head .pill { font-size: 12px; font-weight: 700; }
 .mo-head h2 { font: 800 clamp(22px, 6.6vw, 28px)/1.1 var(--display); margin: 8px 0 4px; letter-spacing: -0.02em; }
 .mo-head p { margin: 0; color: var(--mute); font-size: 14px; }

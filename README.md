@@ -99,6 +99,6 @@ node --test tools/test.js
 
 ## Стикеры на картах
 
-Для карт выбраны стикеры из наборов [Fromg](https://t.me/addstickers/Fromg), [@meowstickerrr](https://t.me/addstickers/tgk_c14d7_by_TgEmodziBot) и [Snow Vibe](https://t.me/addstickers/sticks_Snow_Vibe_by_TgEmodziBot). В зимней теме меняются пачка, слово года, ночная карта, самый милый день и итоговая карта.
+Стикеры из [Snow Vibe](https://t.me/addstickers/sticks_Snow_Vibe_by_TgEmodziBot), [@meowstickerrr](https://t.me/addstickers/tgk_c14d7_by_TgEmodziBot), [Myth Mask](https://t.me/addstickers/Myth_Mask_by_by_EmojiRu_Bot) и [Redo Regular](https://t.me/addstickers/Redo_Regular_by_EmojiRu_Bot) закреплены за 57 позициями в [каталоге](src/art/emoji/catalog.json). Номера стикеров внутри набора отсчитываются с единицы на момент выбора.
 
-В `src/art/emoji` хранятся локальные WebP, полученные из TGS. Анимации с суффиксом `-anim` проигрываются один раз. Для миниатюр, сторис и режима уменьшенного движения используются отдельные статичные кадры.
+В `src/art/emoji` хранятся локальные WebP, полученные из TGS. Анимации с суффиксом `-anim` проигрываются один раз с частотой 30 кадров/с. При конвертации нужно задавать массив задержек для всех кадров, иначе после первого кадра Sharp может выставить 100 мс. Следующая анимация загружается заранее, до декодирования показывается статичный кадр. Для миниатюр, сторис и режима уменьшенного движения используются отдельные статичные кадры.

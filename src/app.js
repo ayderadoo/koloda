@@ -20,6 +20,16 @@
   function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), 2600); }
 
   /* ---------- скины ---------- */
+  function syncTelegramColors() {
+    if (!tg) return;
+    try {
+      const { bg } = App.skin;
+      tg.setHeaderColor(bg);
+      tg.setBackgroundColor(bg);
+      tg.setBottomBarColor?.(bg);
+    } catch { /* Старый клиент Telegram */ }
+  }
+
   function applySkin(name) {
     const sk = CFG.skins[name] || CFG.skins.neutral;
     App.skin = sk; App.skinName = name;
@@ -30,15 +40,21 @@
     $('[data-c=lead]').textContent = sk.lead || CFG.lead;
     $('#exampleTitle').textContent = sk.exampleTitle || 'Главное слово';
     $('#exampleWord').textContent = sk.example || 'капибара';
-    for (const [selector, id] of [['.sample.left', 'night'], ['.sample.center', 'word'], ['.sample.right', 'cuteday'], ['.pk-art', 'pack']]) {
+    const [left, center, right] = ({
+      newyear: ['snow', 'word', 'greetings'], valentine: ['compliments', 'hearts', 'heartStickers'],
+      birthday: ['gifts', 'birthdays', 'wishes'], summer: ['outside', 'travel', 'heat'],
+      neutral: ['night', 'emoji', 'cuteday']
+    })[name];
+    for (const [selector, id] of [['.sample.left', left], ['.sample.center', center], ['.sample.right', right]]) {
       const el = $(selector);
       $('.sticker', el)?.remove();
       el.insertAdjacentHTML('afterbegin', App.sticker(id));
+      App.playSticker(el.firstElementChild, id);
     }
     $('[data-c=hook]').textContent = fmt(sk.hook || CFG.hook);
     $$('.skin').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.skin === name)));
     const meta = $('meta[name=theme-color]'); if (meta) meta.content = sk.bg;
-    if (tg) { try { tg.setHeaderColor(sk.bg); tg.setBackgroundColor(sk.bg); tg.setBottomBarColor && tg.setBottomBarColor(sk.bg); } catch (e) {} }
+    syncTelegramColors();
   }
 
   /* ---------- экраны ---------- */
@@ -74,7 +90,7 @@
     if (it.bars) extra = it.bars.slice(0, 4).map((b) => `<div class="c-bar"><span>${esc(b.label)}</span><i><b style="width:${b.pct}%"></b></i><em>${esc(b.val)}</em></div>`).join('');
     else if (it.hours) extra = `<div class="c-hours">${it.hours.map((h) => `<i class="${h === 1 ? 'pk' : ''}" style="height:${Math.max(4, h * 100)}%"></i>`).join('')}</div>`;
     else if (it.rows) extra = `<div class="c-rows">${it.rows.slice(-4).map(([a, b]) => `<span>${esc(a)}</span><b>${esc(b)}</b>`).join('')}</div>`;
-    return `<div class="card r-${it.rarity}"><div class="in"><div class="card-art">${App.sticker(it.id, animate)}</div>
+    return `<div class="card r-${it.rarity}"><div class="in"><div class="card-art">${App.sticker(it.id)}</div>
       <div class="c-top"><span class="pill">${App.icon('star')}${R.label}</span><span class="c-no">№${it.no} из ${deck.items.length}</span></div>
       <div class="c-title">${esc(it.title)}</div>
       <div class="c-val ${valClass(it)}">${value}</div>
@@ -107,7 +123,7 @@
     let day = '';
     const bubs = it.lines.map((m) => { const dd = App.dLong(m.t); const sep = dd !== day ? '<div class="ph-date">' + esc(dd) + '</div>' : ''; day = dd; return sep + bubble(m, deck).replace('class="bub', `style="animation-delay:${(delay += 0.05).toFixed(2)}s" class="bub`); }).join('');
     return `<div class="moment" style="--rc:${R.color}">
-      <div class="mo-head"><span class="pill" style="--rc:${R.color}">${App.icon('star')}Момент · ${R.label}</span><h2>${esc(it.title)}</h2><p>${esc(it.caption)}</p></div>
+      <div class="mo-head">${App.sticker(it.id)}<span class="pill" style="--rc:${R.color}">${App.icon('star')}Момент · ${R.label}</span><h2>${esc(it.title)}</h2><p>${esc(it.caption)}</p></div>
       <div class="phone">
         <div class="ph-bar">${App.icon('back')}<div class="ava">${esc(App.initials(peer))}</div><div class="who"><b>${esc(peer)}</b><small>${sub}</small></div>${App.icon('dots')}</div>
         <div class="ph-body">${bubs}</div>
@@ -165,6 +181,7 @@
 
   let source = null;
   function clearResults() {
+    App.prepareSticker(null);
     S.deck = null;
     App.tiltTarget(null);
     for (const el of $$('#slot, #itemBox, #finCards, #finMoments, #finMeta, #revMeta, #packMeta, #live')) el.replaceChildren();
@@ -328,6 +345,10 @@
   }
   function preparePack() {
     const d = S.deck;
+    const cover = $('.pk-art');
+    cover.innerHTML = App.sticker('pack');
+    App.playSticker(cover.firstElementChild, 'pack');
+    App.prepareSticker(d.items[0].id);
     const nc = d.items.filter((i) => i.type === 'card').length, nm = d.items.length - nc;
     $('#packMeta').textContent = d.title + ' · ' + d.period.text;
     $('#packTitle').textContent = fmt(App.skin.packTitle);
@@ -420,6 +441,8 @@
       const body = $('.ph-body', slot); const hl = $('.hl', slot);
       if (body && hl) body.scrollTop = hl.offsetTop - body.clientHeight / 3;
     }
+    App.playSticker($('.sticker', slot), it.id);
+    App.prepareSticker(d.items[i + 1]?.id);
     $('#nextBtn').lastChild.textContent = i === d.items.length - 1 ? 'К коллекции' : 'Дальше';
   }
 
@@ -472,6 +495,7 @@
     if (it.type === 'card') App.tiltTarget($('#mtilt'));
     $('#itemShare').onclick = () => share(it);
     openSheet('#itemSheet');
+    App.playSticker($('#itemBox .sticker'), it.id);
     const body = $('#itemBox .ph-body');
     if (body) body.scrollTop = $('.hl', body).offsetTop - body.clientHeight / 3;
   }
@@ -681,7 +705,7 @@
         document.documentElement.classList.add('tg');
         if ($('.sheet.on') || S.screen !== 'start') tg.BackButton.show();
         else tg.BackButton.hide();
-        applySkin(App.skinName);
+        syncTelegramColors();
       } catch { /* В старых клиентах часть методов недоступна. */ }
     }
     if (window.Telegram?.WebApp) attachTelegram();
