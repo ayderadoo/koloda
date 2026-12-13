@@ -25,7 +25,7 @@
     const controller = new AbortController();
     const { signal } = controller;
     if (location.protocol !== 'file:' && typeof Worker !== 'undefined') {
-      try { worker = new Worker('src/worker.js'); } catch { /* локальный резервный режим */ }
+      try { worker = new Worker('src/worker.js?v=2'); } catch { /* локальный резервный режим */ }
     }
     function request(job) {
       if (signal.aborted) return null;

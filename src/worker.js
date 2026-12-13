@@ -1,4 +1,4 @@
-importScripts('config.js', 'demo.js', 'parse.js', 'stats.js', 'analysis.js');
+importScripts('config.js?v=2', 'demo.js?v=2', 'parse.js?v=2', 'stats.js?v=2', 'analysis.js?v=2');
 const analyze = App.createAnalysis();
 self.onmessage = async ({ data }) => {
   try { self.postMessage({ result: await analyze(data) }); }
