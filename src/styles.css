@@ -497,3 +497,18 @@ textarea { resize: vertical; margin: 12px 0; height: 24dvh; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-delay: 0s !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }
+
+/* ---------- вход: бот и подписка (src/gate.js) ---------- */
+.gate {
+  position: fixed; inset: 0; z-index: 100; display: grid; place-items: center;
+  padding: calc(var(--st) + 24px) 24px calc(var(--sb) + 24px);
+  background: radial-gradient(ellipse 80% 60% at 50% 30%, color-mix(in srgb, var(--acc) 22%, transparent), transparent), var(--bg);
+}
+.gated .app { visibility: hidden; }
+.gate-card { width: min(100%, 360px); display: grid; gap: 12px; text-align: center; }
+.gate-logo { display: grid; place-items: center; margin-bottom: 8px; }
+.gate-logo svg { width: 88px; height: 88px; }
+.gate h2 { margin: 0; font-size: 26px; line-height: 1.15; letter-spacing: -.03em; }
+.gate-text { margin: 0 0 12px; color: var(--mute); text-wrap: pretty; }
+.gate-note { margin: 4px 0 0; color: var(--leg); font-size: 14px; }
+.gate a.btn { text-decoration: none; color: inherit; }

@@ -17,6 +17,12 @@ globalThis.CONFIG = {
   // Ссылка, которая печатается внизу картинок для сторис (пусто — не печатать)
   shareUrl: 'ayderadoo.github.io/koloda',
 
+  // Вход только через бота и после подписки на канал. api пустой — проверка выключена.
+  gate: {
+    api: 'https://koloda-89-168-24-91.sslip.io/api/access',
+    bot: 'kolodachat_bot',
+  },
+
   holdMs: 800, // сколько держать пачку, мс
   sessionGapHours: 6, // пауза, после которой разговор считается новым
   maxFileMB: 200,
