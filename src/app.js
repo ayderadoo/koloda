@@ -30,7 +30,9 @@
     $('[data-c=lead]').textContent = sk.lead || CFG.lead;
     $('#exampleWord').textContent = sk.winter ? 'мандарин' : 'капибара';
     for (const [selector, id] of [['.sample.left', 'night'], ['.sample.center', 'word'], ['.sample.right', 'cuteday'], ['.pk-art', 'word']]) {
-      $(selector).style.setProperty('--art', 'url("' + new URL(App.art(id), document.baseURI).href + '")');
+      const el = $(selector);
+      $('.sticker', el)?.remove();
+      el.insertAdjacentHTML('afterbegin', App.sticker(id));
     }
     $('[data-c=hook]').textContent = fmt(sk.hook || CFG.hook);
     $$('.skin').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.skin === name)));
@@ -71,9 +73,9 @@
     if (it.bars) extra = it.bars.slice(0, 4).map((b) => `<div class="c-bar"><span>${esc(b.label)}</span><i><b style="width:${Math.max(4, b.pct)}%"></b></i><em>${esc(b.val)}</em></div>`).join('');
     else if (it.hours) extra = `<div class="c-hours">${it.hours.map((h) => `<i class="${h === 1 ? 'pk' : ''}" style="height:${Math.max(4, h * 100)}%"></i>`).join('')}</div>`;
     else if (it.rows) extra = `<div class="c-rows">${it.rows.slice(-4).map(([a, b]) => `<span>${esc(a)}</span><b>${esc(b)}</b>`).join('')}</div>`;
-    return `<div class="card r-${it.rarity}" style="--art:url('${new URL(App.art(it.id), document.baseURI).href}')"><div class="in"><div class="card-art"></div>
+    return `<div class="card r-${it.rarity}"><div class="in"><div class="card-art">${App.sticker(it.id)}</div>
       <div class="c-top"><span class="pill">${App.icon('star')}${R.label}</span><span class="c-no">№${it.no} из ${deck.items.length}</span></div>
-      <div class="c-title">${App.icon(it.icon)}${esc(it.title)}</div>
+      <div class="c-title">${esc(it.title)}</div>
       <div class="c-val ${valClass(it)}">${value}</div>
       <div class="c-cap">${esc(it.caption)}</div>
       <div class="c-extra">${extra || (it.foot ? `<div class="c-sub">${esc(it.foot)}</div>` : '')}</div>
@@ -289,15 +291,14 @@
   }
   function preparePack() {
     const d = S.deck;
-    const scenes = new Set(d.items.filter(it => it.type === 'card').map(it => App.art(it.id)));
-    for (const src of scenes) { const image = new Image(); image.src = src; }
     const nc = d.items.filter((i) => i.type === 'card').length, nm = d.items.length - nc;
     $('#packMeta').textContent = d.title + ' · ' + d.period.text;
     $('#packTitle').textContent = fmt(App.skin.packTitle);
     $('#packSub').textContent = fmt(App.skin.packSub);
     $('#packCount').textContent = nc + ' ' + App.plural(nc, 'карта', 'карты', 'карт') + ' · ' + nm + ' ' + App.plural(nm, 'момент', 'момента', 'моментов');
     const pk = $('#packEl'); pk.classList.remove('torn', 'hold'); pk.style.cssText = '';
-    $('.pk-stage').style.removeProperty('--p');
+    $('.ring .rf').style.strokeDashoffset = '100';
+    $('.ring').style.opacity = $('.seam').style.opacity = 0;
     hold = { p: 0, down: false, done: false, last: 0, ticks: 0 };
     $('#packHint').innerHTML = '<span class="dot"></span>Зажми пачку и держи';
     zigzag();
@@ -313,30 +314,32 @@
   function holdLoop(now) {
     const dt = Math.min(120, now - hold.last); hold.last = now;
     hold.p = hold.down ? Math.min(1, hold.p + dt / CFG.holdMs) : Math.max(0, hold.p - dt / (CFG.holdMs * 0.6));
-    const p = hold.p, st = $('.pk-stage'), pk = $('#packEl');
-    st.style.setProperty('--p', p.toFixed(3));
-    const amp = reduced.matches ? 0 : p * p * 9;
-    pk.style.setProperty('--sx', ((Math.random() - 0.5) * amp).toFixed(1) + 'px');
-    pk.style.setProperty('--sy', ((Math.random() - 0.5) * amp).toFixed(1) + 'px');
-    pk.style.setProperty('--sr', ((Math.random() - 0.5) * amp * .45).toFixed(2) + 'deg');
+    const p = hold.p, pk = $('#packEl');
+    $('.ring').style.opacity = Math.min(1, p * 5);
+    $('.ring .rf').style.strokeDashoffset = 100 - p * 100;
+    $('.seam').style.opacity = p * p;
+    if (!reduced.matches) {
+      const angle = Math.sin(p * p * Math.PI * 14) * 1.6 * p;
+      pk.style.transform = 'translate3d(0,' + (-8 * p) + 'px,0) rotate(' + angle + 'deg) scale(' + (1 + .045 * p) + ')';
+    }
     const tick = Math.floor(p * 5);
     if (hold.down && tick > hold.ticks) { App.buzz(tick > 3 ? 'medium' : 'light'); }
     hold.ticks = tick;
     if (p >= 1) { hold.raf = 0; return tear(); }
-    if (p <= 0 && !hold.down) { hold.raf = 0; pk.classList.remove('hold'); pk.style.removeProperty('--sx'); pk.style.removeProperty('--sy'); pk.style.removeProperty('--sr'); return; }
+    if (p <= 0 && !hold.down) { hold.raf = 0; pk.classList.remove('hold'); pk.style.transform = ''; return; }
     hold.raf = requestAnimationFrame(holdLoop);
   }
   function tear() {
     hold.done = true;
     const pk = $('#packEl');
-    pk.classList.add('torn'); pk.style.removeProperty('--sx'); pk.style.removeProperty('--sy'); pk.style.removeProperty('--sr');
+    pk.classList.add('torn');
     $('#packHint').textContent = '';
     const r = pk.getBoundingClientRect();
-    App.burst(r.left + r.width / 2, r.top + r.height * 0.18, 110, [App.skin.accent, App.skin.accent2, '#ffffff', '#ffc94a'], 1.2);
+    App.burst(r.left + r.width / 2, r.top + r.height * 0.18, 42, [App.skin.accent, App.skin.accent2, '#ffffff', '#ffc94a'], 1.2);
     App.buzz('heavy');
     const fl = $('#flash');
-    if (!reduced.matches) fl.animate([{ opacity: 0.72 }, { opacity: 0 }], { duration: 390, easing: 'ease-out' });
-    openTimer = setTimeout(() => { S.idx = -1; renderSegs(); show('reveal'); go(0); }, reduced.matches ? 0 : 620);
+    if (!reduced.matches) fl.animate([{ opacity: 0.35 }, { opacity: 0 }], { duration: 240, easing: 'ease-out' });
+    openTimer = setTimeout(() => { S.idx = -1; renderSegs(); show('reveal'); go(0); }, reduced.matches ? 0 : 450);
   }
 
   /* ---------- раскрытие карт ---------- */
@@ -357,7 +360,7 @@
     stage.classList.remove('glory', 'glow-rare');
     stage.style.setProperty('--rc', CFG.rarities[it.rarity].color);
     if (it.type === 'card') {
-      const anim = fwd ? 'e-' + it.rarity : 'e-common';
+      const anim = fwd && i !== 0 ? 'e-' + it.rarity : 'e-common';
       slot.innerHTML = `<div class="tilt" id="tilt"><div class="flip ${anim}">
         <div class="face back"></div><div class="face front">${cardHTML(it, d, fwd)}</div></div>
         </div>`;

@@ -63,10 +63,8 @@
   }
 
   async function scene(id) {
-    // В file:// браузер может запретить экспорт canvas после отрисовки файла.
-    if (location.protocol === 'file:') return null;
     const image = new Image();
-    image.src = App.art(id);
+    image.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(App.sticker(id));
     try { await image.decode(); return image; } catch { return null; }
   }
 
@@ -95,18 +93,9 @@
     ctx.font = `600 36px ${BODY}`;
     const titles = wrap(ctx, it.title, 658, 2);
     let y = Math.min(646, 945 - area - lines.length * fs * 1.09 - caption.length * 45 - (titles.length - 1) * 43);
-    if (art) {
-      ctx.imageSmoothingEnabled = false;
-      const height = y + 40;
-      const crop = height * art.width / 780;
-      ctx.drawImage(art, 0, Math.max(0, 64 - crop * .52), art.width, crop, 0, 0, 780, height);
-      const tint = ctx.createLinearGradient(0, 0, 0, height);
-      tint.addColorStop(0, '#14112caa'); tint.addColorStop(.35, '#13112900');
-      tint.addColorStop(.58, '#13112900'); tint.addColorStop(1, '#131129');
-      ctx.fillStyle = tint; ctx.fillRect(0, 0, 780, height);
-    } else {
-      icon(ctx, it.icon, 300, (y - 180) / 2, 180, col);
-    }
+    const size = Math.min(238, y - 145);
+    if (art && size > 40) ctx.drawImage(art, (780 - size) / 2, 75 + (y - size) / 2, size, size);
+    else icon(ctx, it.icon, 340, y / 2, 100, col);
     ctx.lineWidth = 10; ctx.strokeStyle = col; rr(ctx, 3, 3, 774, 1086, 50); ctx.stroke();
     ctx.globalAlpha = .6; ctx.lineWidth = 2; rr(ctx, 16, 16, 748, 1060, 39); ctx.stroke(); ctx.globalAlpha = 1;
     ctx.font = `700 30px ${BODY}`; ctx.textAlign = 'left';
@@ -155,7 +144,7 @@
     ctx.restore();
   }
 
-  function drawMoment(ctx, it, deck, art) {
+  function drawMoment(ctx, it, deck) {
     const col = RC()[it.rarity];
     ctx.textAlign = 'left';
     const x = 110, w = 860;
@@ -171,12 +160,7 @@
     ctx.save(); ctx.shadowColor = '#000a'; ctx.shadowBlur = 60;
     rr(ctx, x, py, w, ph, 48); ctx.fillStyle = '#0e1621'; ctx.fill(); ctx.restore();
     ctx.save(); rr(ctx, x, py, w, ph, 48); ctx.clip();
-    if (art) {
-      ctx.imageSmoothingEnabled = false;
-      ctx.globalAlpha = .26;
-      ctx.drawImage(art, x, py + ph - w * 1.4, w, w * 1.4);
-      ctx.globalAlpha = 1;
-    }
+
     ctx.fillStyle = '#17212b'; ctx.fillRect(x, py, w, 120);
     const group = deck.type === 'group' || !deck.me;
     const peer = deck.title || (group ? 'Переписка' : 'Диалог');
@@ -229,13 +213,13 @@
 
   App.renderShare = async function (it, deck) {
     const item = it === 'deck' ? deck.items.find(c => c.id === 'summary') : it;
-    const art = item.type === 'card' ? await scene(item.id) : App.skin.winter ? await scene('night') : null;
+    const art = item.type === 'card' ? await scene(item.id) : null;
     if (document.fonts) await document.fonts.ready;
     const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
     const ctx = cv.getContext('2d');
     const col = it === 'deck' ? App.skin.accent : RC()[it.rarity];
     bg(ctx, col); header(ctx, deck);
-    if (item.type === 'moment') drawMoment(ctx, item, deck, art);
+    if (item.type === 'moment') drawMoment(ctx, item, deck);
     else drawCard(ctx, item, deck, art);
     footer(ctx, it === 'deck' ? 'Вот как мы общались' : '');
     const blob = await new Promise(resolve => cv.toBlob(resolve, 'image/png'));

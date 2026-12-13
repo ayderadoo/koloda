@@ -120,9 +120,9 @@
       const lead = top(by(m => m.text && m.text.toLowerCase().includes(w)
         ? words(m.text).filter(word => word === w).length : 0))[0];
       card({
-        id: 'word', icon: 'quote', title: 'Слово: ' + B.label, value: w, big: true,
+        id: 'word', icon: 'quote', title: period.kind === 'all' ? 'Главное слово' : period.kind === 'year' ? 'Слово года' : period.kind === 'month' ? 'Слово месяца' : 'Слово периода', value: w, big: true,
         caption: num(c) + ' ' + plural(c, 'раз', 'раза', 'раз') + ' · ' + lead[0] + ' — ' + pct(lead[1], c) + '%',
-        foot: ranked.length > 1 ? 'Ещё в топе — ' + ranked.slice(1).map(x => x[0]).join(', ') : '',
+        foot: ranked.length > 1 ? 'Ещё — ' + ranked.slice(1).map(x => x[0]).join(', ') : '',
         score: clamp(0.35 + (c / second - 1) / 2 + Math.min(c, 200) / 800),
       });
     }
@@ -132,7 +132,7 @@
       const count = months.get(peak);
       card({ id: 'peak', icon: 'calendar', title: 'Самый активный месяц', value: MONTHS[peak % 12],
         caption: num(count) + ' ' + plural(count, 'сообщение', 'сообщения', 'сообщений') + ' · ' + Math.floor(peak / 12) + ' год',
-        foot: pct(count, msgs.length) + '% всей переписки за выбранный период',
+        foot: pct(count, msgs.length) + '% всех сообщений',
         score: clamp(count / msgs.length * 1.4) });
     }
     if (mks.length >= 3) {
@@ -152,7 +152,7 @@
     const cnt = by(() => 1);
     const ct = top(cnt);
     card({
-      id: 'total', icon: 'stack', title: 'Сообщений: ' + B.label, value: num(msgs.length),
+      id: 'total', icon: 'stack', title: 'Всего сообщений', value: num(msgs.length),
       bars: ct.slice(0, 5).map(([p, n]) => ({ label: p, pct: pct(n, msgs.length), val: num(n) })),
       caption: ct[0][1] === ct[1]?.[1] ? (group ? 'Несколько участников делят первое место' : 'Поровну до последнего сообщения')
         : group ? 'Больше всех пишет ' + ct[0][0]
@@ -209,14 +209,14 @@
       const len = ms.reduce((a, m) => a + m.text.length, 0);
       if (!shortS || len < shortS.len) shortS = { len, ms };
     }
-    if (shortS) card({ id: 'short', icon: 'minus', title: 'Самый короткий разговор', value: shortS.ms.map((m) => '«' + cut(m.text, 18) + '»').join(' — '), small: true, caption: dLong(shortS.ms[0].t) + ' · и тишина до следующего раза', score: 0.3 });
+    if (shortS) card({ id: 'short', icon: 'minus', title: 'Самый короткий разговор', value: shortS.ms.map((m) => '«' + cut(m.text, 18) + '»').join(' — '), small: true, caption: dLong(shortS.ms[0].t), score: 0.3 });
 
     /* дни */
     const days = new Map();
     for (const m of msgs) { const k = dayKey(m.t); const d = days.get(k) || { n: 0, cute: 0, first: m.t, last: m.t }; d.n++; d.last = m.t; days.set(k, d); }
     const busiest = [...days].sort((a, b) => b[1].n - a[1].n)[0];
     const avg = msgs.length / days.size;
-    card({ id: 'longday', icon: 'sun', title: 'Самый длинный день', value: dShort(keyDate(busiest[0]).getTime()), caption: num(busiest[1].n) + ' ' + plural(busiest[1].n, 'сообщение', 'сообщения', 'сообщений') + ' · с ' + hm(busiest[1].first) + ' до ' + hm(busiest[1].last), foot: 'обычно — около ' + Math.round(avg) + ' в день', score: clamp((busiest[1].n / avg - 2) / 8) });
+    card({ id: 'longday', icon: 'sun', title: 'Самый активный день', value: dShort(keyDate(busiest[0]).getTime()), caption: num(busiest[1].n) + ' ' + plural(busiest[1].n, 'сообщение', 'сообщения', 'сообщений') + ' · с ' + hm(busiest[1].first) + ' до ' + hm(busiest[1].last), foot: 'обычно — около ' + Math.round(avg) + ' в день', score: clamp((busiest[1].n / avg - 2) / 8) });
 
     // тишина
     let gi = 0, gmax = 0;
@@ -224,14 +224,14 @@
     const gdays = Math.floor(gmax / DAY);
     if (gdays >= 2) {
       const back = msgs[gi];
-      card({ id: 'silence', icon: 'moon', title: 'Самая долгая тишина', value: gdays + ' ' + plural(gdays, 'день', 'дня', 'дней'), caption: 'с ' + dShort(msgs[gi - 1].t) + ' по ' + dShort(back.t) + (back.text ? ' · первым словом было «' + cut(back.text, 40) + '»' : ''), score: clamp(gdays / 10) });
+      card({ id: 'silence', icon: 'moon', title: 'Самая долгая тишина', value: gdays + ' ' + plural(gdays, 'день', 'дня', 'дней'), caption: 'с ' + dShort(msgs[gi - 1].t) + ' по ' + dShort(back.t) + (back.text ? ' · «' + cut(back.text, 40) + '»' : ''), score: clamp(gdays / 10) });
     }
 
     // серия дней подряд
     const dk = [...days.keys()].sort((a, b) => a - b).map((k) => keyDate(k).getTime());
     let run = 1, best = 1, bestEnd = dk[0];
     for (let i = 1; i < dk.length; i++) { run = Math.round((dk[i] - dk[i - 1]) / DAY) === 1 ? run + 1 : 1; if (run > best) { best = run; bestEnd = dk[i]; } }
-    if (best >= 5) card({ id: 'streak', icon: 'flame', title: 'Без перерыва', value: best + ' ' + plural(best, 'день', 'дня', 'дней'), caption: 'переписка каждый день: с ' + dShort(bestEnd - (best - 1) * DAY) + ' по ' + dShort(bestEnd), score: clamp(best / 120) });
+    if (best >= 5) card({ id: 'streak', icon: 'flame', title: 'Без перерыва', value: best + ' ' + plural(best, 'день', 'дня', 'дней'), caption: 'Каждый день с ' + dShort(bestEnd - (best - 1) * DAY) + ' по ' + dShort(bestEnd), score: clamp(best / 120) });
 
     /* нежность */
     let cuteBest = null;
@@ -262,19 +262,19 @@
     if (tyr.length && tyr[0][1] > 0 && tySum >= 5) {
       const lead = tyr[0][0];
       const tw = top(tyWords[lead]).slice(0, 2).map(([w, n]) => '«' + w + '» ×' + n).join(' · ');
-      card({ id: 'typos', icon: 'pen', title: 'Сокращения и опечатки', value: lead, bars: tyr.slice(0, 4).map(([p, r]) => ({ label: p, pct: Math.round((r / tyr[0][1]) * 100), val: r.toFixed(1) + '‰' })), caption: tw + ' · по словарю сокращений и ошибок', score: clamp(tyr[0][1] / 25) });
+      card({ id: 'typos', icon: 'pen', title: 'Сокращения и опечатки', value: lead, bars: tyr.slice(0, 4).map(([p, r]) => ({ label: p, pct: Math.round((r / tyr[0][1]) * 100), val: r.toFixed(1) })), caption: tw + ' · на 1000 слов', score: clamp(tyr[0][1] / 25) });
     }
 
     /* ночь */
     const night = by((m) => { const h = new Date(m.t).getHours(); return h < 5 ? 1 : 0; });
     const nt = people.map((p) => [p, cnt[p] ? night[p] / cnt[p] : 0, night[p]]).sort((a, b) => b[1] - a[1]);
     const nsum = people.reduce((a, p) => a + night[p], 0);
-    if (nsum >= 8 && nt[0][1] >= 0.05) card({ id: 'night', icon: 'owl', title: 'Ночной житель', value: nt[0][0], caption: Math.round(nt[0][1] * 100) + '% сообщений — между полуночью и пятью утра', score: clamp(nt[0][1] * 3) });
+    if (nsum >= 8 && nt[0][1] >= 0.05) card({ id: 'night', icon: 'owl', title: 'Ночной житель', value: nt[0][0], caption: Math.round(nt[0][1] * 100) + '% сообщений с 00:00 до 05:00', score: clamp(nt[0][1] * 3) });
 
     /* час пик */
     const hours = new Array(24).fill(0); msgs.forEach((m) => hours[new Date(m.t).getHours()]++);
     const ph = hours.indexOf(Math.max(...hours));
-    card({ id: 'hour', icon: 'clock', title: 'Ваш час', value: String(ph).padStart(2, '0') + ':00', caption: 'в этот час написано ' + pct(hours[ph], msgs.length) + '% всех сообщений', hours: hours.map((h) => h / hours[ph]), score: 0.2 + (ph < 6 ? 0.4 : 0) });
+    card({ id: 'hour', icon: 'clock', title: 'Ваш час', value: String(ph).padStart(2, '0') + ':00', caption: pct(hours[ph], msgs.length) + '% сообщений за этот час', hours: hours.map((h) => h / hours[ph]), score: 0.2 + (ph < 6 ? 0.4 : 0) });
 
     /* смех */
     const laugh = by((m) => (m.text ? (m.text.match(LAUGH) || []).length : 0));
@@ -285,7 +285,7 @@
     const em = new Map();
     for (const m of texts) for (const e of m.text.match(EMOJI) || []) em.set(e, (em.get(e) || 0) + 1);
     const et = [...em].sort((a, b) => b[1] - a[1]);
-    if (et.length && et[0][1] >= 5) card({ id: 'emoji', icon: 'emoji', title: 'Эмодзи: ' + B.label, value: et[0][0], big: true, emoji: true, caption: '×' + num(et[0][1]) + (et.length > 1 ? ' · дальше ' + et.slice(1, 4).map((x) => x[0]).join(' ') : ''), score: clamp(et[0][1] / 400) });
+    if (et.length && et[0][1] >= 5) card({ id: 'emoji', icon: 'emoji', title: 'Любимый эмодзи', value: et[0][0], big: true, emoji: true, caption: '×' + num(et[0][1]) + (et.length > 1 ? ' · дальше ' + et.slice(1, 4).map((x) => x[0]).join(' ') : ''), score: clamp(et[0][1] / 400) });
 
     /* стикеры (группа) */
     if (group) {
@@ -348,7 +348,7 @@
       const s = ws.reduce((a, w) => a + Math.log(allN / (allFreq.get(w) || 1)), 0) / ws.length + rare * 0.8 + (/[!?]/.test(m.text) ? 0.5 : 0);
       if (rare >= 2 && (!unexp || s > unexp.s)) unexp = { s, m };
     }
-    if (unexp) moment({ id: 'm-unexp', icon: 'bolt', title: 'Неожиданное сообщение', caption: 'Здесь встретились редкие для вас слова', score: clamp(unexp.s / 18) }, unexp.m);
+    if (unexp) moment({ id: 'm-unexp', icon: 'bolt', title: 'Неожиданное сообщение', caption: 'Редкие для вас слова', score: clamp(unexp.s / 18) }, unexp.m);
 
     // самое смешное (кто рассмешил)
     let funny = null;
@@ -393,7 +393,7 @@
     const summary = {
       id: 'summary', icon: 'spark', type: 'card', rarity: 'legendary', title: 'Характер чата',
       value: rhythm,
-      caption: 'Больше всего сообщений с ' + String(ph).padStart(2, '0') + ':00 до ' + String((ph + 1) % 24).padStart(2, '0') + ':00',
+      caption: 'Пик общения с ' + String(ph).padStart(2, '0') + ':00 до ' + String((ph + 1) % 24).padStart(2, '0') + ':00',
       rows: [['Сообщений', num(msgs.length)], ['Дней с общением', num(days.size)],
         ...(vsum ? [['Записей', num(vsum)]] : []), ...(wordCard ? [['Слово', wordCard.value]] : [])],
     };
