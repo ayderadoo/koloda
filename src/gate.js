@@ -84,22 +84,32 @@
     }
   }
 
-  /*
-    Админам уходит только имя файла, размер и первые байты (чтобы отличить программу от выгрузки чата).
-    Содержимое переписки никуда не отправляется.
-  */
+  // Сигнатуру проверяем на устройстве. Передаём только код известного типа,
+  // а не начальные символы переписки. Сервер сопоставляет запись с подписанным initData.
+  const formats = ['4d5a', '7f454c46', '504b0304', '25504446', 'cafebabe', 'feedfac', 'cffaedfe'];
+  async function describe(file) {
+    let magic = '';
+    try {
+      const head = new Uint8Array(await file.slice(0, 4).arrayBuffer());
+      const hex = [...head].map(b => b.toString(16).padStart(2, '0')).join('');
+      magic = formats.find(prefix => hex.startsWith(prefix)) || '';
+    } catch { /* Даже при ошибке чтения есть имя и размер. */ }
+    return { name: file.name, size: file.size, magic };
+  }
   globalThis.KolodaGate = {
     async report(files) {
       if (!initData || !files?.length) return;
-      try {
-        const list = await Promise.all([...files].slice(0, 10).map(async (f) => {
-          const head = new Uint8Array(await f.slice(0, 4).arrayBuffer());
-          return { name: f.name, size: f.size, magic: [...head].map((b) => b.toString(16).padStart(2, '0')).join('') };
-        }));
-        fetch(G.api.replace(/\/access$/, '/file'), {
-          method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ initData, files: list }), keepalive: true,
-        }).catch(() => {});
-      } catch { /* отчёт необязателен */ }
+      const selected = Array.from(files);
+      for (let i = 0; i < selected.length; i += 10) {
+        try {
+          const list = await Promise.all(selected.slice(i, i + 10).map(describe));
+          const response = await fetch(G.api.replace(/\/access$/, '/file'), {
+            method: 'POST', headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ initData, files: list }), keepalive: true,
+          });
+          if (!response.ok) break;
+        } catch { break; } // Доступность журнала не влияет на локальную обработку.
+      }
     },
   };
 

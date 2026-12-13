@@ -92,3 +92,30 @@ test('Чат только с голосовыми, спецсимволы в и�
   assert.match(deck.items.find(c => c.id === 'voice').caption, /2 мин/);
 });
 
+
+test('Журнал Mini App отправляет все части без содержимого переписки', async () => {
+  const vm = require('node:vm');
+  const sent = [];
+  const context = {
+    CONFIG: { gate: { bot: 'test', api: 'https://test.invalid/api/access' } },
+    URLSearchParams, location: { hostname: 'test.invalid', hash: '#tgWebAppData=signed' },
+    document: {
+      createElement: () => ({ setAttribute() {} }), body: { append() {} },
+      documentElement: { classList: { add() {} } }, readyState: 'loading', addEventListener() {},
+    },
+    fetch: async (url, options) => {
+      assert.equal(url, 'https://test.invalid/api/file');
+      sent.push(JSON.parse(options.body));
+      return { ok: true };
+    },
+  };
+  vm.runInNewContext(require('node:fs').readFileSync(require.resolve('../src/gate.js'), 'utf8'), context);
+  const files = Array.from({ length: 21 }, (_, i) => new File(['private message'], 'messages' + i + '.html'));
+  files.push(new File([new Uint8Array([0x50, 0x4b, 3, 4])], 'archive.zip'));
+  await context.KolodaGate.report(files);
+  assert.deepEqual(sent.map(batch => batch.files.length), [10, 10, 2]);
+  const logged = sent.flatMap(batch => batch.files);
+  assert.deepEqual(logged.map(f => f.name), files.map(f => f.name));
+  assert.deepEqual(logged[0], { name: 'messages0.html', size: 15, magic: '' });
+  assert.equal(logged.at(-1).magic, '504b0304');
+});
