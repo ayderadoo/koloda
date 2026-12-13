@@ -61,6 +61,7 @@
         </div>
         <button class="btn main" id="buildBtn" data-ic="refresh" hidden>Собрать колоду</button>
       </div>
+      <button class="link" data-review hidden>Передать файл на проверку</button>
       <div class="privacy" data-ic="lock"><span data-c="privacy"></span></div>
     </div>
   </section>
@@ -89,6 +90,7 @@
       <svg class="ring" viewBox="0 0 100 100" aria-hidden="true"><circle class="rb" cx="50" cy="50" r="46" pathLength="100"/><circle class="rf" cx="50" cy="50" r="46" pathLength="100"/></svg>
     </div>
     <p class="pk-hint" id="packHint"></p>
+    <button class="link" data-review hidden>Передать файл на проверку</button>
   </section>
 
   <!-- 3–4. Карты и моменты -->
@@ -124,6 +126,20 @@
 </div>
 
 <!-- шторки -->
+<div class="sheet" id="reviewSheet" role="dialog" aria-label="Проверка файла">
+  <div class="pane"><div class="grab"></div>
+    <h2>Проверка файла</h2>
+    <p id="reviewName" dir="auto"></p>
+    <p>Администраторы увидят весь файл, включая переписку во всех чатах внутри него. Для сборки колоды это не требуется.</p>
+    <p id="reviewSteps"></p>
+    <div class="cta">
+      <button class="btn main" id="reviewShare" hidden>Выбрать получателя</button>
+      <button class="btn ghost" id="reviewBot">Открыть чат с ботом</button>
+      <button class="btn ghost" data-close>Отмена</button>
+    </div>
+  </div>
+</div>
+
 <div class="sheet" id="howSheet" role="dialog" aria-label="Как загрузить чат">
   <div class="pane"><div class="grab"></div>
     <h2>Как загрузить чат</h2>

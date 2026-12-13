@@ -173,6 +173,7 @@
   }
 
   function forget() {
+    setReviewFiles([]);
     source?.close();
     source = S.chat = null;
     S.busy = false;
@@ -241,7 +242,10 @@
     S.busy = true;
     showErr();
     const selecting = job.select != null;
-    if (!selecting) pending = App.openAnalysis();
+    if (!selecting) {
+      setReviewFiles(job.files || []);
+      pending = App.openAnalysis();
+    }
     const current = pending;
     closeSheets(true);
     $('#loadText').textContent = job.demo ? 'Открываем демо…' : 'Читаем сообщения…';
@@ -268,13 +272,43 @@
     } catch (error) {
       if (pending !== current) return;
       cancel();
+      if (S.chat) setReviewFiles([]);
       if (job.text) { $('#pasted').value = job.text; openSheet('#pasteSheet'); }
       showErr(error.message, job.text ? '#pasteErr' : '#err');
     }
   }
 
+  let reviewFiles = [];
+  function setReviewFiles(files) {
+    reviewFiles = files;
+    $('#reviewName').textContent = '';
+    $('#reviewShare').onclick = null;
+    $$('[data-review]').forEach(b => { b.hidden = !files.length || !CFG.gate?.bot; });
+  }
+
+  function reviewDialog() {
+    const bot = '@' + CFG.gate.bot;
+    const share = $('#reviewShare');
+    $('#reviewName').textContent = reviewFiles.map(f => f.name).join(', ');
+    share.hidden = true;
+    try {
+      if (navigator.share && navigator.canShare?.({ files: reviewFiles })) share.hidden = false;
+    } catch {}
+    const manual = 'Открой чат с ' + bot + ' и прикрепи оригинал через скрепку как файл.';
+    const confirm = ' Затем в чате с ботом нажми «Передать файл администраторам» для каждого документа.';
+    const steps = $('#reviewSteps');
+    steps.textContent = (share.hidden ? manual : 'В меню отправки выбери Telegram и ' + bot + '. Если бота нет в списке, прикрепи файл вручную в чате с ним.') + confirm;
+    share.onclick = async () => {
+      try { await navigator.share({ files: reviewFiles }); }
+      catch (error) {
+        if (error.name !== 'AbortError') { share.hidden = true; steps.textContent = manual + confirm; }
+      }
+    };
+    openSheet('#reviewSheet');
+  }
+
   function handleFiles(files) {
-    if (!files?.length) return;
+    if (S.busy || !files?.length) return;
     globalThis.KolodaGate?.report(files);
     loadChat({ files: [...files] });
   }
@@ -424,7 +458,7 @@
     if (!sheet) return;
     sheet.classList.remove('on');
     $('.app').inert = false;
-    if (!keep && sheet.id === 'chatSheet') discardPending();
+    if (!keep && sheet.id === 'chatSheet') { discardPending(); setReviewFiles([]); }
     if (!keep && sheet.id === 'pasteSheet') $('#pasted').value = '';
     if (sheet.id === 'itemSheet') { if (!replacing) generation++; App.tiltTarget(null); }
     if (sheet.id === 'shareSheet') { releaseShare(); sheet.setAttribute('aria-busy', 'false'); }
@@ -544,6 +578,12 @@
       setPeriod({ kind: 'custom', from, to });
     };
 
+    $$('[data-review]').forEach(b => { b.onclick = reviewDialog; });
+    $('#reviewBot').onclick = () => {
+      const url = 'https://t.me/' + CFG.gate.bot;
+      if (tg?.openTelegramLink) tg.openTelegramLink(url);
+      else window.open(url, '_blank', 'noopener');
+    };
     $('#file').onchange = (e) => { handleFiles(e.target.files); e.target.value = ''; };
     $('#uploadBtn').onclick = $('#chooseFile').onclick = () => $('#file').click();
     $('#demoMenu').onclick = () => openSheet('#demoSheet');

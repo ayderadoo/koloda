@@ -514,3 +514,7 @@ textarea { resize: vertical; margin: 12px 0; height: 24dvh; }
 .gate a.btn { text-decoration: none; color: inherit; }
 
 .video-help { display: block; margin: -6px 0 16px; padding: 12px 14px; border-radius: 14px; background: #ffffff10; box-shadow: inset 0 0 0 1px var(--faint); color: var(--acc2); font-weight: 600; font-size: 15px; text-decoration: none; text-align: center; }
+
+[data-review] { align-self: center; justify-content: center; }
+#reviewSheet p { line-height: 1.4; margin: 0 0 16px; overflow-wrap: anywhere; }
+#reviewName { color: var(--mute); }
