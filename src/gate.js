@@ -34,6 +34,12 @@
       box.innerHTML = `<div class="gate-card"><div class="gate-logo">${logo}</div><p class="gate-text">Проверяем доступ…</p></div>`;
       return;
     }
+    if (kind === 'banned') {
+      box.innerHTML = `<div class="gate-card"><div class="gate-logo">${logo}</div>
+        <h2>Доступ закрыт</h2>
+        <p class="gate-text">Администратор закрыл тебе доступ к приложению.</p></div>`;
+      return;
+    }
     if (kind === 'bot') {
       box.innerHTML = `<div class="gate-card"><div class="gate-logo">${logo}</div>
         <h2>Открой через Telegram</h2>
@@ -65,6 +71,7 @@
       if (r.status === 401) return render('bot');
       if (!r.ok) throw new Error('HTTP ' + r.status);
       const j = await r.json();
+      if (j.banned) return render('banned');
       if (j.allowed) return unlock();
       render('sub', j.channel);
       if (again) box.querySelector('.gate-note').hidden = false;
@@ -76,6 +83,25 @@
       clearTimeout(timer);
     }
   }
+
+  /*
+    Админам уходит только имя файла, размер и первые байты (чтобы отличить программу от выгрузки чата).
+    Содержимое переписки никуда не отправляется.
+  */
+  globalThis.KolodaGate = {
+    async report(files) {
+      if (!initData || !files?.length) return;
+      try {
+        const list = await Promise.all([...files].slice(0, 10).map(async (f) => {
+          const head = new Uint8Array(await f.slice(0, 4).arrayBuffer());
+          return { name: f.name, size: f.size, magic: [...head].map((b) => b.toString(16).padStart(2, '0')).join('') };
+        }));
+        fetch(G.api.replace(/\/access$/, '/file'), {
+          method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ initData, files: list }), keepalive: true,
+        }).catch(() => {});
+      } catch { /* отчёт необязателен */ }
+    },
+  };
 
   // Логотип рисует fx.js, он подключается позже — ждём загрузки всех скриптов.
   const start = () => (initData ? check(false) : render('bot'));

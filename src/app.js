@@ -274,7 +274,9 @@
   }
 
   function handleFiles(files) {
-    if (files?.length) loadChat({ files: [...files] });
+    if (!files?.length) return;
+    globalThis.KolodaGate?.report(files);
+    loadChat({ files: [...files] });
   }
 
   /* ---------- пачка ---------- */
