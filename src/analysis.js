@@ -5,7 +5,7 @@
   App.createAnalysis = function () {
     let chats = [];
     return async function analyze(job, signal) {
-      if (job.period) return App.buildDeck(chats[0], job.period, job.winter);
+      if (job.period) return App.buildDeck(chats[0], job.period, job.theme);
       if (job.select != null) chats = [chats[job.select]];
       else if (job.demo) chats = [App.demo[job.demo]()];
       else if (job.text) chats = App.parseText(job.text);

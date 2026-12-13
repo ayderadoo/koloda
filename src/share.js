@@ -64,7 +64,7 @@
 
   async function scene(id) {
     const image = new Image();
-    image.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(App.sticker(id));
+    image.src = App.stickerSrc(id);
     try { await image.decode(); return image; } catch { return null; }
   }
 
@@ -125,7 +125,7 @@
       ctx.fillText(wrap(ctx, b, it.bars ? 236 : 314, 1)[0], 724, y);
       if (it.bars) {
         rr(ctx, 254, y - 20, 202, 16, 8); ctx.fillStyle = '#ffffff22'; ctx.fill();
-        rr(ctx, 254, y - 20, Math.max(16, 2.02 * row.pct), 16, 8); ctx.fillStyle = col; ctx.fill();
+        if (row.pct) { rr(ctx, 254, y - 20, 2.02 * row.pct, 16, 8); ctx.fillStyle = col; ctx.fill(); }
       }
       y += 52;
     }

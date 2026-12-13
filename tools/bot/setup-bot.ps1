@@ -28,8 +28,8 @@ Write-Host ("Бот: @" + $me.result.username)
 Call 'setMyName' @{ name = $t.name } | Out-Null
 Call 'setMyShortDescription' @{ short_description = $t.short_description } | Out-Null
 Call 'setMyDescription' @{ description = $t.description } | Out-Null
-Call 'deleteMyCommands' @{} | Out-Null
-Call 'setChatMenuButton' @{ menu_button = @{ type = 'web_app'; text = $t.menu_button_text; web_app = @{ url = $t.app_url } } } | Out-Null
+Call 'setMyCommands' @{ commands = @(@{command='themes'; description='Выбрать тему колоды'}, @{command='start'; description='Открыть колоду'}) } | Out-Null
+Call 'setChatMenuButton' @{ menu_button = @{ type = 'commands' } } | Out-Null
 
 # аватарка: загрузка файла через multipart
 $logo = Join-Path $dir 'logo.jpg'

@@ -48,45 +48,31 @@
   App.ICONS = ICONS;
   App.icon = (n, cls) => `<svg class="i ${cls || ''}" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[n] || ICONS.star}"/></svg>`;
   App.logo = () => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" aria-hidden="true"><rect x="3" y="7" width="21" height="27" rx="5" transform="rotate(-18 13 20)" fill="#8066fc"/><g transform="rotate(12 22 16)"><rect x="11" y="2" width="22" height="29" rx="5.5" stroke="#100e25" stroke-width="1.6" fill="#c2b3ff"/><path d="M22 7q1.2 8 8 9-7 1-8 9-1-8-8-9 7-1 8-9Z" fill="#4932ad"/></g></svg>`;
-  // Прозрачные стикеры. В интерфейсе двигаются отдельные части SVG,
-  // для сторис используется тот же рисунок в спокойной позе.
-  const shapes = {
-    chat: ['#aa92ff', 'M21 53Q21 25 60 25T99 53V63Q99 91 64 91H53L33 102Q28 104 31 97L34 85Q21 79 21 63Z'],
-    heart: ['#ff7099', 'M60 100C48 92 15 72 15 48C15 21 47 16 60 36C74 16 105 21 105 48Q105 73 60 100Z'],
-    moon: ['#ffdb73', 'M76 21C51 40 68 80 100 71C88 108 32 107 22 68C13 36 45 8 76 21Z'],
-    star: ['#ffd36a', 'M55 18Q60 10 65 18L77 40L101 44Q111 46 104 54L86 72L90 96Q91 104 81 100L60 89L39 100Q29 104 30 95L34 72L16 54Q9 46 19 44L43 40Z'],
-    face: ['#ffcd69', 'M60 19a41 41 0 1 0 .1 0Z'],
-    time: ['#81dbff', 'M60 19a41 41 0 1 0 .1 0Z'],
-    mail: ['#91daff', 'M28 32H92Q104 32 104 44V82Q104 94 92 94H28Q16 94 16 82V44Q16 32 28 32Z'],
-    mic: ['#90e3d4', 'M36 39a24 24 0 1 1 48 0V60a24 24 0 1 1-48 0Z'],
-    snow: ['#eef8ff', 'M60 17a41 41 0 1 0 .1 0Z'],
-    bolt: ['#ffda60', 'M62 14H85L68 45H92Q101 45 94 54L44 107L53 75H28Q20 75 26 67Z'],
+  // Имена файлов соответствуют типам карт. Статичный кадр также идёт в сторис.
+  const stickers = new Set([
+    'word', 'peak', 'months', 'total', 'quiet', 'starter', 'speed', 'short',
+    'longday', 'silence', 'streak', 'cuteday', 'voice', 'typos', 'night',
+    'hour', 'laugh', 'emoji', 'sticker', 'longest', 'summary'
+  ]);
+  const themeArt = {
+    newyear: { word: 'winter', pack: 'winter-pack', summary: 'winter-summary',
+      cuteday: 'winter-cute', night: 'winter-night', greetings: 'lights', festive: 'cookies', snow: 'star' },
+    valentine: { word: 'love', pack: 'loveletter', summary: 'kiss', night: 'roses',
+      compliments: 'roses', hearts: 'love', heartStickers: 'cuteday', hugs: 'kiss', loveYou: 'loveletter' },
+    birthday: { word: 'party', pack: 'gift', summary: 'party', night: 'gift',
+      birthdays: 'party', wishes: 'roses', gifts: 'gift' },
+    summer: { word: 'beach', pack: 'party', summary: 'beach', night: 'party',
+      travel: 'beach', outside: 'starter', heat: 'longday' },
   };
-  App.sticker = (id) => {
-    const key = ({
-      cuteday:'heart', laugh:'face', emoji:'face', night:'moon', silence:'moon',
-      quiet:'moon', speed:'bolt', voice:'mic', total:'mail', longest:'mail',
-      summary:'star', starter:'snow', months:'snow', peak:'star', hour:'time',
-      longday:'time', streak:'bolt', short:'mail', sticker:'face'
-    })[id] || 'chat';
-    const [color, path] = shapes[key];
-    const hat = App.skin.winter && ['chat','snow','face','mail'].includes(key);
-    const face = ({moon:'translate(0 20) scale(.76)',mail:'translate(10 26) scale(.83)',
-      bolt:'translate(22 24) scale(.58)',mic:'translate(17 7) scale(.72)'})[key] || '';
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" aria-hidden="true" class="sticker st-${key}">
-      <g stroke-linejoin="round" stroke-linecap="round">
-      ${key === 'mic' ? '<path d="M25 60a35 35 0 0 0 70 0M60 95v12m-12 0h24" stroke="white" fill="none" stroke-width="6"/>' : ''}
-      <path d="${path}" stroke="#fff" stroke-width="5" fill="${color}"/>
-      ${key === 'mail' ? '<path d="M21 39L55 62Q60 65 65 62L99 39" fill="none" stroke="#4b97da" stroke-width="4"/>' : ''}
-      ${key === 'time' ? '<g stroke="#242044" stroke-width="6"><path d="M60 60V34" class="hand"/><path d="M60 60L78 70"/></g><circle cx="60" cy="60" r="5" fill="white"/>' :
-      `<g transform="${face}" fill="#262042">
-        <g class="eyes">${key === 'face' || key === 'moon' ? '<path d="M40 56q5 -8 10 0m20 0q5 -8 10 0" stroke="#262042" fill="none" stroke-width="4"/>' : '<ellipse cx="46" cy="56" rx="3.5" ry="5"/><ellipse cx="74" cy="56" rx="3.5" ry="5"/>'}</g>
-        <path d="M54 63q6 8 12 0" stroke="#262042" fill="none" stroke-width="3.5"/>
-        <g fill="#ff6695" opacity=".7"><ellipse cx="39" cy="64" rx="5" ry="3"/><ellipse cx="81" cy="64" rx="5" ry="3"/></g>
-      </g>`}
-      ${hat ? '<g transform="rotate(16 85 30)" stroke="white" stroke-width="3.5"><path d="M60 27Q68 -2 88 9L104 24L90 20L93 28Z" fill="#ff5266"/><rect x="56" y="25" width="41" height="7" rx="4" fill="white"/><circle cx="104" cy="24" r="5" fill="white"/></g>' : ''}
-      <path class="glint" d="M19 12Q19 23 29 23Q19 23 19 34Q19 23 9 23Q19 23 19 12ZM100 79Q100 89 109 89Q100 89 100 99Q100 89 91 89Q100 89 100 79Z" fill="#ffe699" stroke="#ffe699" stroke-width="2"/>
-      </g></svg>`;
+  App.stickerSrc = (id, animate = false) => {
+    const base = id === 'pack' ? 'summary' : stickers.has(id) ? id : 'total';
+    const art = themeArt[App.skinName];
+    const key = art && Object.hasOwn(art, id) ? art[id] : base;
+    return 'src/art/emoji/' + key + (animate ? '-anim' : '') + '.webp';
+  };
+  App.sticker = (id, animate = true) => {
+    const motion = animate && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    return '<img class="sticker" alt="" draggable="false" src="' + App.stickerSrc(id, motion) + '">';
   };
 
   /* ---------- вибрация ---------- */

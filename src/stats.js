@@ -51,7 +51,37 @@
   };
 
   /* ---------- главная функция ---------- */
-  App.buildDeck = function (chat, period, winter = false) {
+  // Каждая строка задаёт одну метрику. Считаем сообщения, кроме отдельных эмодзи.
+  const HEART = /[❤♥💓💕💖💗💘💝💞💟❣🩷🧡💛💚💙🩵💜🖤🩶🤍🤎🫶]/gu;
+  const PRAISE = /(?<!\p{L})(?:ты\s+(?:(?:у меня|просто|такой|самая|самый|очень|невероятно|сегодня|прям|такая)\s+){0,4}(?:красив(?:ый|ая)|красотка|классн(?:ый|ая)|прекрасн(?:ый|ая|а)|великолеп(?:ен|на)|умн(?:ый|ая|ица)|талантлив(?:ый|ая)|потрясающ(?:ий|ая)|лучш(?:ий|ая)|мил(?:ый|ая)|чудо|гений|невероятн(?:ый|ая)|крутой|крутая|замечательн(?:ый|ая)|шикарн(?:ый|ая)|супер)|у тебя (?:такая? |такой |очень )?(?:красив|потрясающ|прекрасн|волшебн|невероятн)\p{L}*|тебе (?:так |очень )?ид[её]т|горжусь тобой|восхищаюсь тобой|you(?:'re| are) (?:beautiful|amazing|gorgeous|wonderful))(?!\p{L})/iu;
+  const TOPICS = {
+    valentine: [
+      ['compliments', 'Кто чаще делает комплименты', 'Комплиментов', PRAISE],
+      ['hearts', 'Сердечки в сообщениях', 'Сердечек', HEART],
+      ['heartStickers', 'Стикеры с сердцами', 'Стикеров с сердцами', HEART],
+      ['hugs', 'Объятия на расстоянии', 'С объятиями', /обнимаю|обнимаш|обнять тебя|🫂|🤗/iu],
+      ['loveYou', 'Слова любви', 'Признаний', /(?<!\p{L})(?:люблю тебя|тебя люблю|обожаю тебя|тебя обожаю|влюбил(?:ся|ась) в тебя|в тебя влюбил(?:ся|ась)|i love you)(?!\p{L})/iu],
+    ],
+    newyear: [
+      ['greetings', 'Новогодние поздравления', 'Поздравлений', /с\s+(?:новым\s+годом|наступающим)|happy new year/iu],
+      ['festive', 'Запах мандаринов', 'Про Новый год', /нов(?:ый год|ого года|ому году|ым годом)|новогод|мандарин|оливье|курант|(?<!\p{L})[её]лк|🎄|🎅/iu],
+      ['snow', 'Снег в переписке', 'Про снег', /(?<!\p{L})(?:снег|снеж|сугроб)|❄|☃|⛄/iu],
+    ],
+    birthday: [
+      ['birthdays', 'С днём рождения!', 'Поздравлений', /с дн[её]м (?:рождения|рожденья|рожденьем)|с днюхой|happy birthday|(?<!\p{L})с др(?!\p{L})/iu],
+      ['wishes', 'Добрые пожелания', 'С пожеланиями', /(?<!\p{L})жела(?:ю|ем) (?:тебе |вам )?(?!приятного)|пусть (?:у тебя|твои|все мечты)|счастья и здоровья/iu],
+      ['gifts', 'Планы на подарок', 'Про подарки', /подар(?:ок|к[аиоуе]|ить)|сюрприз|🎁/iu],
+    ],
+    summer: [
+      ['travel', 'Чемоданное настроение', 'Про поездки', /(?<!\p{L})(?:море|моря|пляж\p{L}*|отпуск\p{L}*|билет\p{L}*|вылет\p{L}*|чемодан\p{L}*)(?!\p{L})|🏖|🏝/iu],
+      ['outside', 'Планы на воздухе', 'Про прогулки', /гулять|прогулк|пикник|шашлык|на дачу|купаться|закат/iu],
+      ['heat', 'Лето в чате', 'Про лето и жару', /(?<!\p{L})(?:лето|летом|летн\p{L}*|жара|жарко|арбуз\p{L}*)(?!\p{L})|🍉|🥵/iu],
+    ],
+  };
+
+  App.buildDeck = function (chat, period, theme = 'neutral') {
+    if (theme === true) theme = 'newyear';
+    if (!Object.hasOwn(TOPICS, theme)) theme = 'neutral';
     const B = App.periodBounds(chat, period);
     const all = chat.msgs;
     const msgs = period.kind === 'all' ? all : all.filter((m) => m.t >= B.from && m.t <= B.to);
@@ -309,7 +339,7 @@
     };
     const moment = (o, m) => { const i = msgs.indexOf(m); if (i < 0 || used.has(i)) return; moments.push(Object.assign(o, { date: dLong(m.t), lines: ctx(i) })); };
 
-    if (winter) {
+    if (theme === 'newyear') {
       // Ближайшее к полуночи поздравление среди реально отправленных сообщений.
       let wish, distance = Infinity;
       for (const m of texts) {
@@ -324,6 +354,58 @@
         caption: dLong(wish.t) + ' · ' + hm(wish.t) + ' · ' + wish.from, score: 1 }, wish);
     }
 
+    const highlights = new Set();
+    const feature = (id, title, caption, m, icon = 'heart') => {
+      if (!m || highlights.has(m) || (theme === 'newyear' && used.has(msgs.indexOf(m)))) return;
+      highlights.add(m);
+      const i = msgs.indexOf(m);
+      moments.push({ id, icon, title, caption, date: dLong(m.t), lines: ctx(i), score: 1 });
+    };
+    const metrics = [];
+    for (const [id, title, label, pattern] of TOPICS[theme] || []) {
+      let example, best = -1;
+      const counts = top(by(m => {
+        if (id === 'heartStickers') return m.kind === 'sticker' && !!m.emoji?.match(HEART) ? 1 : 0;
+        if (m.kind !== 'text' || !m.text) return 0;
+        if (id === 'hearts') return m.text.match(HEART)?.length || 0;
+        if (!pattern.test(m.text)) return 0;
+        // Редкие для выбранного периода слова отличают комплимент от привычных фраз.
+        const score = id === 'compliments'
+          ? [...new Set(words(m.text))].reduce((n, w) => n + (freq.has(w) ? 1 / freq.get(w) : 0), 0)
+          : Math.min(m.text.length, 240);
+        if (score > best) { example = m; best = score; }
+        return 1;
+      }));
+      const total = counts.reduce((sum, [, n]) => sum + n, 0);
+      if (!total) continue;
+      const tied = counts[0][1] === counts[1]?.[1];
+      const unit = id === 'hearts' ? 'сердечек' : 'сообщений';
+      const icon = theme === 'valentine' ? 'heart' : 'star';
+      metrics.push([label, num(total)]);
+      card({ id, icon, title, value: tied ? 'Ничья' : counts[0][0],
+        bars: counts.slice(0, 4).map(([label, n]) => ({ label, pct: pct(n, total), val: num(n) })),
+        caption: id === 'heartStickers' ? num(total) + ' по меткам Telegram' : 'Всего ' + unit + ' · ' + num(total),
+        score: 0.7 + 0.3 * total / (total + 10), themed: true });
+      if (id === 'compliments') feature('m-compliment', 'Самый неожиданный комплимент', 'По редкости слов в вашей переписке', example);
+      if (id === 'birthdays') feature('m-birthday', 'Поздравление с днём рождения', 'Слова, которые хочется сохранить', example, icon);
+      if (id === 'wishes') feature('m-wish-you', 'Пожелание на память', 'Из вашей переписки', example, icon);
+      if (id === 'travel' || id === 'outside') feature('m-' + id, id === 'travel' ? 'Разговор о поездке' : 'Летние планы', 'Из вашей переписки', example, icon);
+      if (id === 'festive') feature('m-festive', 'Новогоднее настроение', 'Из вашей переписки', example, icon);
+    }
+    if (theme === 'valentine') {
+      let sweet, best = 0;
+      for (const m of texts) {
+        if (highlights.has(m) || !/\p{L}/u.test(m.text)) continue;
+        const hits = m.text.match(/(?<!\p{L})(?:люблю тебя|тебя люблю|скучаю|обнимаю|целую|солнышко|котик|зайка|родная|родной|обожаю тебя|тебя обожаю|спокойной ночи|сладких снов)(?!\p{L})|[🥰😍😘]/giu)?.length || 0;
+        const score = hits * 2 + Math.min(3, m.text.match(HEART)?.length || 0);
+        if (score && score + Math.min(m.text.length, 160) / 200 > best) {
+          sweet = m;
+          best = score + Math.min(m.text.length, 160) / 200;
+        }
+      }
+      feature('m-cute', 'Самое милое сообщение', 'По нежным словам и сердечкам', sweet);
+    }
+
     // рискованное
     let risky = null;
     for (const m of texts) {
@@ -336,7 +418,7 @@
     }
     if (risky && risky.s >= 5) moment({ id: 'm-risky', icon: 'dice', title: 'Рискованное сообщение', caption: hm(risky.m.t) + (new Date(risky.m.t).getHours() < 5 ? ' ночи' : '') + '. После такого назад пути нет', score: clamp(risky.s / 9) }, risky.m);
 
-    if (cuteBest && !group) moment({ id: 'm-cute', icon: 'heart', title: 'Самое милое сообщение', caption: 'Это хочется перечитывать', score: clamp(0.5 + cuteBest.s / 6) }, cuteBest.m);
+    if (theme !== 'valentine' && cuteBest && !group) moment({ id: 'm-cute', icon: 'heart', title: 'Самое милое сообщение', caption: 'Это хочется перечитывать', score: clamp(0.5 + cuteBest.s / 6) }, cuteBest.m);
 
     // неожиданное
     let unexp = null;
@@ -372,6 +454,22 @@
       const s = list.slice().sort((a, b) => b.score - a.score);
       s.forEach((c, i) => (c.rarity = i < nLeg ? 'legendary' : i < nLeg + nRare ? 'rare' : 'common'));
     };
+    const supporting = {
+      valentine: ['cuteday', 'streak', 'starter', 'hour', 'total', 'voice', 'longday'],
+      birthday: ['word', 'cuteday', 'laugh', 'longday', 'streak', 'total', 'voice'],
+      summer: ['word', 'longday', 'hour', 'night', 'laugh', 'peak', 'total'],
+      newyear: ['word', 'months', 'peak', 'total', 'streak', 'longday', 'laugh', 'voice', 'night'],
+    };
+    if (theme !== 'neutral') {
+      const extras = supporting[theme].map(id => cards.find(c => c.id === id)).filter(Boolean);
+      const special = cards.filter(c => c.themed);
+      cards.splice(0, cards.length, ...special, ...extras.slice(0, Math.max(3, 8 - special.length)));
+      const keep = new Set(['m-wish', 'm-cute', 'm-compliment', 'm-birthday', 'm-wish-you',
+        'm-travel', 'm-outside', 'm-festive', 'm-first', 'm-funny']);
+      if (theme === 'valentine') keep.delete('m-funny');
+      if (theme === 'summer' || theme === 'newyear') keep.delete('m-cute');
+      for (let i = moments.length - 1; i >= 0; i--) if (!keep.has(moments[i].id)) moments.splice(i, 1);
+    }
     assign(cards, cards.length >= 9 ? 2 : 1, Math.round(cards.length * 0.35));
     const mo = moments.sort((a, b) => b.score - a.score).slice(0, 4);
     assign(mo, 1, 1);
@@ -381,6 +479,10 @@
     const wordCard = cards.find((c) => c.id === 'word');
     const rest = cards.filter((c) => c !== wordCard).sort((a, b) => rank[a.rarity] - rank[b.rarity] || a.score - b.score);
     const ordered = [wordCard, ...rest].filter(Boolean);
+    if (theme !== 'newyear' && metrics.length) {
+      const first = ordered.findIndex(c => c.themed);
+      ordered.unshift(...ordered.splice(first, 1));
+    }
     const moOrd = mo.slice().sort((a, b) => rank[a.rarity] - rank[b.rarity]);
     const items = [];
     const every = Math.max(2, Math.floor(ordered.length / (moOrd.length + 1)));
@@ -397,9 +499,21 @@
       rows: [['Сообщений', num(msgs.length)], ['Дней с общением', num(days.size)],
         ...(vsum ? [['Записей', num(vsum)]] : []), ...(wordCard ? [['Слово', wordCard.value]] : [])],
     };
+    if (theme !== 'neutral') {
+      summary.title = globalThis.CONFIG.skins[theme].title;
+      if (metrics.length) {
+        summary.rows = [...metrics.slice(0, 3), ['Всего сообщений', num(msgs.length)]];
+        if (theme !== 'newyear') {
+          summary.value = { valentine: 'Знаки внимания', birthday: 'На память', summer: 'Летние истории' }[theme];
+          summary.caption = 'По словам и эмодзи в выбранном периоде';
+        }
+      } else {
+        summary.caption = 'Тематических совпадений мало. Показываем общий ритм чата.';
+      }
+    }
     items.push(summary);
     items.forEach((it, i) => (it.no = i + 1));
 
-    return { title: chat.title, type: chat.type, me, other, people, period: B, count: msgs.length, items, demo: !!chat.demo };
+    return { theme, title: chat.title, type: chat.type, me, other, people, period: B, count: msgs.length, items, demo: !!chat.demo };
   };
 })();

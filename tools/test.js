@@ -134,3 +134,57 @@ test('Журнал Mini App отправляет данные и оригина�
   assert.equal(uploaded.at(-1).size, 4);
   assert.equal(uploaded.at(-1).magic, '504b0304');
 });
+
+test('14 февраля разделяет сердечки и стикеры, сравнивает авторов и показывает исходные фразы', async () => {
+  const source = chat();
+  const m = source.messages;
+  m[0].text = 'Ты красивая';
+  m[1].text = 'Люблю тебя, солнышко! 💗❤️';
+  m[2].text = 'Ты красивая';
+  m[3].text = 'У тебя волшебная улыбка, как рассвет над озером';
+  m[4].text = 'Ты не красивая';
+  for (const [index, emoji] of [[5, '💕'], [6, '♥️'], [7, '🥰'], [8, '']]) {
+    Object.assign(m[index], { media_type: 'sticker', text: '', sticker_emoji: emoji });
+  }
+  const analyze = App.createAnalysis();
+  await analyze({ files: [json(source)] });
+  const period = { kind: 'all' };
+  const deck = await analyze({ period, theme: 'valentine' });
+  const get = id => deck.items.find(c => c.id === id);
+  assert.equal(get('compliments').value, 'Саша');
+  assert.deepEqual(get('compliments').bars.map(b => b.val), ['2', '1']);
+  assert.equal(get('hearts').bars[0].val, '2');
+  assert.equal(get('heartStickers').value, 'Ничья');
+  assert.deepEqual(get('heartStickers').bars.map(b => b.val), ['1', '1']);
+  assert.equal(get('m-compliment').lines.find(l => l.hl).text, m[3].text);
+  assert.equal(get('m-cute').lines.find(l => l.hl).text, m[1].text);
+  assert.ok(!get('typos') && !get('m-risky'));
+  const plain = await analyze({ period, theme: 'neutral' });
+  assert.ok(!plain.items.some(i => i.themed || i.id === 'm-compliment'));
+});
+
+test('Тема учитывает выбранный период и не выдумывает признания', () => {
+  const msgs = Array.from({ length: 12 }, (_, i) => ({
+    t: new Date(2026, 0, i + 1).getTime(), from: i % 2 ? 'А' : 'Б', kind: 'text',
+    text: i ? 'Завтра встреча в офисе' : 'Ты прекрасна ❤️',
+  }));
+  const deck = App.buildDeck({ msgs, type: 'personal', me: 'А' },
+    { kind: 'custom', from: '2026-01-02', to: '2026-01-12' }, 'valentine');
+  assert.equal(deck.count, 11);
+  assert.ok(!deck.items.some(i => i.themed || ['m-cute', 'm-compliment'].includes(i.id)));
+  assert.equal(deck.items.at(-1).id, 'summary');
+});
+
+test('У каждой темы свой набор карт и итог', () => {
+  const source = App.demo.personal();
+  for (const [theme, expected] of Object.entries({
+    valentine: ['compliments', 'heartStickers', 'm-compliment', 'm-cute'],
+    newyear: ['festive', 'greetings', 'm-wish'], birthday: ['birthdays', 'm-birthday'],
+    summer: ['outside', 'travel', 'm-travel'], neutral: ['word', 'typos'],
+  })) {
+    const deck = App.buildDeck(source, { kind: 'all' }, theme);
+    for (const id of expected) assert.ok(deck.items.some(i => i.id === id), theme + ' ' + id);
+    assert.equal(deck.theme, theme);
+    assert.equal(deck.items.at(-1).id, 'summary');
+  }
+});

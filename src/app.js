@@ -28,8 +28,9 @@
     document.documentElement.classList.toggle('winter', !!sk.winter);
     App.setParticles(sk.particles, sk.accent, sk.accent2);
     $('[data-c=lead]').textContent = sk.lead || CFG.lead;
-    $('#exampleWord').textContent = sk.winter ? 'мандарин' : 'капибара';
-    for (const [selector, id] of [['.sample.left', 'night'], ['.sample.center', 'word'], ['.sample.right', 'cuteday'], ['.pk-art', 'word']]) {
+    $('#exampleTitle').textContent = sk.exampleTitle || 'Главное слово';
+    $('#exampleWord').textContent = sk.example || 'капибара';
+    for (const [selector, id] of [['.sample.left', 'night'], ['.sample.center', 'word'], ['.sample.right', 'cuteday'], ['.pk-art', 'pack']]) {
       const el = $(selector);
       $('.sticker', el)?.remove();
       el.insertAdjacentHTML('afterbegin', App.sticker(id));
@@ -70,10 +71,10 @@
       `<span class="digit"><b data-prev="${(+digit + 9) % 10}">${digit}</b></span>`
     ) : esc(it.value);
     let extra = '';
-    if (it.bars) extra = it.bars.slice(0, 4).map((b) => `<div class="c-bar"><span>${esc(b.label)}</span><i><b style="width:${Math.max(4, b.pct)}%"></b></i><em>${esc(b.val)}</em></div>`).join('');
+    if (it.bars) extra = it.bars.slice(0, 4).map((b) => `<div class="c-bar"><span>${esc(b.label)}</span><i><b style="width:${b.pct}%"></b></i><em>${esc(b.val)}</em></div>`).join('');
     else if (it.hours) extra = `<div class="c-hours">${it.hours.map((h) => `<i class="${h === 1 ? 'pk' : ''}" style="height:${Math.max(4, h * 100)}%"></i>`).join('')}</div>`;
     else if (it.rows) extra = `<div class="c-rows">${it.rows.slice(-4).map(([a, b]) => `<span>${esc(a)}</span><b>${esc(b)}</b>`).join('')}</div>`;
-    return `<div class="card r-${it.rarity}"><div class="in"><div class="card-art">${App.sticker(it.id)}</div>
+    return `<div class="card r-${it.rarity}"><div class="in"><div class="card-art">${App.sticker(it.id, animate)}</div>
       <div class="c-top"><span class="pill">${App.icon('star')}${R.label}</span><span class="c-no">№${it.no} из ${deck.items.length}</span></div>
       <div class="c-title">${esc(it.title)}</div>
       <div class="c-val ${valClass(it)}">${value}</div>
@@ -193,7 +194,7 @@
     $('#loadText').textContent = 'Собираем карты…';
     show('loading');
     try {
-      const deck = await current.run({ period: S.period, winter: !!App.skin.winter });
+      const deck = await current.run({ period: S.period, theme: App.skinName });
       if (source !== current) return;
       clearResults();
       S.deck = deck;

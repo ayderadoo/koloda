@@ -43,7 +43,7 @@
     if (kind === 'bot') {
       box.innerHTML = `<div class="gate-card"><div class="gate-logo">${logo}</div>
         <h2>Открой через Telegram</h2>
-        <p class="gate-text">Приложение работает внутри бота @${G.bot}. Нажми кнопку и затем «Открыть колоду».</p>
+        <p class="gate-text">Приложение работает внутри бота @${G.bot}. Открой бота и выбери тему колоды.</p>
         <a class="btn main" href="${botUrl}">Перейти в бота</a></div>`;
       return;
     }
