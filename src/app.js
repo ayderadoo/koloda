@@ -6,7 +6,7 @@
   const $$ = (s, r) => [...(r || document).querySelectorAll(s)];
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const fmt = (s) => String(s || '').replace(/\{name\}/g, CFG.name);
-  const S = { chat: null, chats: null, period: { kind: 'all' }, deck: null, idx: 0, busy: false };
+  const S = { chat: null, chats: null, period: { kind: 'year' }, deck: null, idx: 0, busy: false };
   let tg = null;
 
   /* ---------- утилиты ---------- */
@@ -49,7 +49,7 @@
       const el = $(selector);
       $('.sticker', el)?.remove();
       el.insertAdjacentHTML('afterbegin', App.sticker(id));
-      App.playSticker(el.firstElementChild, id);
+      if (selector === '.sample.center') App.playSticker(el.firstElementChild, id);
     }
     $('[data-c=hook]').textContent = fmt(sk.hook || CFG.hook);
     $$('.skin').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.skin === name)));
@@ -64,9 +64,11 @@
     if (id !== 'pack') { clearTimeout(openTimer); cancelAnimationFrame(hold.raf); }
     if (id !== 'reveal') { clearEffects(); App.tiltTarget(null); }
     S.screen = id;
+    if (id !== 'reveal') document.body.style.removeProperty('--sky');
     if (tg) { try { id === 'start' ? tg.BackButton.hide() : tg.BackButton.show(); } catch (e) {} }
   }
   function back() {
+    if ($('#movie').open) return $('#movie').close();
     if ($('.sheet.on')) return closeSheets();
     if (S.screen === 'loading') return cancel();
     if (S.screen === 'reveal') { if (S.idx > 0) go(S.idx - 1); else { preparePack(); show('pack'); } }
@@ -81,27 +83,27 @@
     if (it.big && n <= 6) return 'big';
     return n <= 8 ? '' : n <= 12 ? 'l2' : 'l3';
   }
-  function cardHTML(it, deck, animate = false) {
+  function cardHTML(it, animate = false) {
     const R = CFG.rarities[it.rarity];
+    const [tone, deep] = App.palette(it);
     const value = animate && !reduced.matches && /^[\d\s:]+(?:\s[а-яё]+)?$/i.test(it.value) ? esc(it.value).replace(/\d/g, digit =>
       `<span class="digit"><b data-prev="${(+digit + 9) % 10}">${digit}</b></span>`
     ) : esc(it.value);
     let extra = '';
     if (it.bars) extra = it.bars.slice(0, 4).map((b) => `<div class="c-bar"><span>${esc(b.label)}</span><i><b style="width:${b.pct}%"></b></i><em>${esc(b.val)}</em></div>`).join('');
     else if (it.hours) extra = `<div class="c-hours">${it.hours.map((h) => `<i class="${h === 1 ? 'pk' : ''}" style="height:${Math.max(4, h * 100)}%"></i>`).join('')}</div>`;
-    else if (it.rows) extra = `<div class="c-rows">${it.rows.slice(-4).map(([a, b]) => `<span>${esc(a)}</span><b>${esc(b)}</b>`).join('')}</div>`;
-    return `<div class="card r-${it.rarity}"><div class="in"><div class="card-art">${App.sticker(it.id)}</div>
-      <div class="c-top"><span class="pill">${App.icon('star')}${R.label}</span><span class="c-no">№${it.no} из ${deck.items.length}</span></div>
+    else if (it.rows && it.id !== 'summary') extra = `<div class="c-rows">${it.rows.slice(-4).map(([a, b]) => `<span>${esc(a)}</span><b>${esc(b)}</b>`).join('')}</div>`;
+    return `<div class="card r-${it.rarity}" style="--tone:${tone};--deep:${deep}"><div class="in"><div class="card-art">${App.sticker(it.id)}</div>
+      ${it.rarity === 'common' ? '' : `<div class="c-top"><span class="pill">${App.icon('star')}${R.label}</span></div>`}
       <div class="c-title">${esc(it.title)}</div>
       <div class="c-val ${valClass(it)}">${value}</div>
-      <div class="c-cap">${esc(it.caption)}</div>
-      <div class="c-extra">${extra || (it.foot ? `<div class="c-sub">${esc(it.foot)}</div>` : '')}</div>
-      <div class="c-foot"><span class="nm">${esc(CFG.name)}</span><span>${esc(deck.period.text)}</span></div>
+      <div class="c-cap">${esc(it.id === 'total' && it.bars ? '' : it.caption)}</div>
+      <div class="c-extra">${extra}</div>
     </div><div class="holo"></div><div class="glare"></div></div>`;
   }
   function bubble(m, deck, rc) {
     const group = deck.type === 'group' || !deck.me;
-    const name = group && !m.own ? `<span class="nm" style="color:${App.nameColor(m.from)}">${esc(m.from)}</span>` : '';
+    const name = group && !m.own ? `<span class="nm" style="color:color-mix(in srgb, ${App.nameColor(m.from)} 42%, #062744)">${esc(m.from)}</span>` : '';
     const tm = `<span class="tm">${App.hm(m.t)}${m.own ? App.icon('check2') : ''}</span>`;
     const cls = 'bub ' + (m.own ? 'out' : 'in') + (m.hl ? ' hl' : '');
     const tag = m.hl ? ` data-tag="вот оно"` : '';
@@ -121,9 +123,9 @@
     const sub = group ? deck.people.length + ' ' + App.plural(deck.people.length, 'участник', 'участника', 'участников') : it.date;
     let delay = 0;
     let day = '';
-    const bubs = it.lines.map((m) => { const dd = App.dLong(m.t); const sep = dd !== day ? '<div class="ph-date">' + esc(dd) + '</div>' : ''; day = dd; return sep + bubble(m, deck).replace('class="bub', `style="animation-delay:${(delay += 0.05).toFixed(2)}s" class="bub`); }).join('');
+    const bubs = it.lines.map((m) => { const dd = App.dLong(m.t); const sep = dd !== day ? '<div class="ph-date">' + esc(dd) + '</div>' : ''; day = dd; return sep + bubble(m, deck).replace('class="bub', `style="animation-delay:${(delay += 0.14).toFixed(2)}s" class="bub`); }).join('');
     return `<div class="moment" style="--rc:${R.color}">
-      <div class="mo-head">${App.sticker(it.id)}<span class="pill" style="--rc:${R.color}">${App.icon('star')}Момент · ${R.label}</span><h2>${esc(it.title)}</h2><p>${esc(it.caption)}</p></div>
+      <div class="mo-head">${App.sticker(it.id)}<span class="pill" ${it.rarity === 'common' ? 'hidden' : ''} style="--rc:${R.color}">${App.icon('star')}${R.label}</span><h2>${esc(it.title)}</h2><p>${esc(it.caption)}</p></div>
       <div class="phone">
         <div class="ph-bar">${App.icon('back')}<div class="ava">${esc(App.initials(peer))}</div><div class="who"><b>${esc(peer)}</b><small>${sub}</small></div>${App.icon('dots')}</div>
         <div class="ph-body">${bubs}</div>
@@ -142,7 +144,7 @@
     $('#buildBtn').hidden = !c;
     $('#loaded').classList.toggle('on', !!c);
     $('#uploadBtn').className = 'btn ' + (c ? 'ghost' : 'main');
-    $('#uploadBtn').lastChild.textContent = c ? 'Загрузить другой чат' : 'Загрузить чат';
+    $('#uploadBtn').lastChild.textContent = c ? 'Загрузить другой чат' : 'Загрузить переписку';
     $('#loadedName').textContent = c ? c.title + (c.demo ? ' (демо)' : '') : '';
     $('#loadedInfo').textContent = c ? App.num(c.count) + ' ' + App.plural(c.count, 'сообщение', 'сообщения', 'сообщений') + ' · ' + App.dLong(c.first) + ' — ' + App.dLong(c.last) : '';
   }
@@ -151,7 +153,7 @@
     const c = S.chat, p = S.period;
     const last = c && new Date(c.last);
     const labels = {
-      year: last ? String(last.getFullYear()) : 'Год последнего сообщения',
+      year: 'С 1 января по 31 декабря',
       month: last ? App.MONTHS[last.getMonth()] + ' ' + last.getFullYear() : 'Месяц последнего сообщения',
     };
     $('#chips').innerHTML = Object.entries(CFG.periods).map(([k, label]) =>
@@ -197,7 +199,7 @@
     S.busy = false;
     clearResults();
     setLoaded();
-    setPeriod({ kind: 'all' });
+    setPeriod({ kind: 'year' });
     $('#dFrom').value = $('#dTo').value = '';
     $('#pasted').value = '';
     show('start');
@@ -211,7 +213,7 @@
     $('#loadText').textContent = 'Собираем карты…';
     show('loading');
     try {
-      const deck = await current.run({ period: S.period, theme: App.skinName });
+      const deck = await current.run({ period: { ...S.period, year: S.chat.demo ? new Date(S.chat.last).getFullYear() : new Date().getFullYear() }, theme: App.skinName });
       if (source !== current) return;
       clearResults();
       S.deck = deck;
@@ -352,7 +354,7 @@
     const nc = d.items.filter((i) => i.type === 'card').length, nm = d.items.length - nc;
     $('#packMeta').textContent = d.title + ' · ' + d.period.text;
     $('#packTitle').textContent = fmt(App.skin.packTitle);
-    $('#packSub').textContent = fmt(App.skin.packSub);
+    $('#packSub').textContent = App.skinName === 'newyear' && S.period.kind !== 'year' ? 'ваши итоги' : fmt(App.skin.packSub);
     $('#packCount').textContent = nc + ' ' + App.plural(nc, 'карта', 'карты', 'карт') + ' · ' + nm + ' ' + App.plural(nm, 'момент', 'момента', 'моментов');
     const pk = $('#packEl'); pk.classList.remove('torn', 'hold'); pk.style.cssText = '';
     $('.ring .rf').style.strokeDashoffset = '100';
@@ -397,11 +399,11 @@
     App.buzz('heavy');
     const fl = $('#flash');
     if (!reduced.matches) fl.animate([{ opacity: 0.35 }, { opacity: 0 }], { duration: 240, easing: 'ease-out' });
-    openTimer = setTimeout(() => { S.idx = -1; renderSegs(); show('reveal'); go(0); }, reduced.matches ? 0 : 450);
+    openTimer = setTimeout(() => { S.idx = -1; renderSegs(); show('reveal'); go(0); }, reduced.matches ? 0 : 575);
   }
 
   /* ---------- раскрытие карт ---------- */
-  function renderSegs() { $('#segs').innerHTML = S.deck.items.map(() => '<i></i>').join(''); $('#revMeta').textContent = S.deck.title + ' · ' + S.deck.period.text; }
+  function renderSegs() { $('#segs').innerHTML = S.deck.items.map(() => '<i></i>').join(''); $('#revMeta').textContent = (S.deck.demo ? 'Демо · ' : '') + S.deck.title + ' · ' + S.deck.period.text; }
   function go(i) {
     const d = S.deck;
     if (i >= d.items.length) return finale();
@@ -412,15 +414,15 @@
     S.idx = i;
     const it = d.items[i];
     $('#live').textContent = it.title + '. ' + (it.value || it.caption);
-    $('#reveal').style.setProperty('--aura', CFG.rarities[it.rarity].color);
+    document.body.style.setProperty('--sky', App.palette(it)[0]);
     $$('#segs i').forEach((s, k) => { s.className = k < i ? 'done' : k === i ? 'now' : ''; });
     const stage = $('#stage'), slot = $('#slot');
     stage.classList.remove('glory', 'glow-rare');
     stage.style.setProperty('--rc', CFG.rarities[it.rarity].color);
     if (it.type === 'card') {
-      const anim = fwd && i !== 0 ? 'e-' + it.rarity : 'e-common';
+      const anim = fwd ? 'e-' + it.rarity : 'e-common';
       slot.innerHTML = `<div class="tilt" id="tilt"><div class="flip ${anim}">
-        <div class="face back"></div><div class="face front">${cardHTML(it, d, fwd)}</div></div>
+        <div class="face back"></div><div class="face front">${cardHTML(it, fwd)}</div></div>
         </div>`;
       App.tiltTarget($('#tilt'));
       if (fwd && it.rarity === 'legendary') {
@@ -431,19 +433,18 @@
         stage.classList.add('glow-rare');
         burstTimer = setTimeout(() => { const r = $('#tilt') && $('#tilt').getBoundingClientRect(); if (r) App.burst(r.left + r.width / 2, r.top + r.height / 2, 50, ['#5cc8ff', '#c8f0ff', '#9966ff'], 0.8); App.buzz('medium'); }, 355);
       } else App.buzz('light');
-      $('#hint').innerHTML = App.gyroOn ? 'Наклоняй телефон — карта ловит свет' : App.gyroNeedsPermission() ? '<button id="gyroBtn">Включить блик от наклона</button>' : 'Проведи пальцем по карте — увидишь блик';
-      const gb = $('#gyroBtn'); if (gb) gb.onclick = async (e) => { e.stopPropagation(); if (await App.enableGyro()) { $('#hint').textContent = 'Наклоняй телефон — карта ловит свет'; App.recenterGyro(); } else $('#hint').textContent = 'Наклон не разрешён — проведи пальцем по карте'; };
     } else {
       slot.innerHTML = momentHTML(it, d);
       App.tiltTarget(null);
       if (it.rarity === 'legendary' && fwd) { stage.classList.add('glow-rare'); App.buzz('medium'); }
-      $('#hint').textContent = d.demo ? 'Пример переписки' : 'Фрагмент переписки';
       const body = $('.ph-body', slot); const hl = $('.hl', slot);
       if (body && hl) body.scrollTop = hl.offsetTop - body.clientHeight / 3;
     }
     App.playSticker($('.sticker', slot), it.id);
     App.prepareSticker(d.items[i + 1]?.id);
-    $('#nextBtn').lastChild.textContent = i === d.items.length - 1 ? 'К коллекции' : 'Дальше';
+    const last = i === d.items.length - 1;
+    $('#hint').textContent = last ? 'К коллекции' : i === 0 ? 'Листай влево или нажми справа' : '';
+    $('#nextBtn').setAttribute('aria-label', last ? 'К коллекции' : 'Следующая карта');
   }
 
   /* ---------- финал ---------- */
@@ -455,7 +456,7 @@
     $('#finMeta').textContent = d.title + ' · ' + d.period.text + ' · ' + App.num(d.count) + ' ' + App.plural(d.count, 'сообщение', 'сообщения', 'сообщений');
     $('#finStats').innerHTML = `<span>${cards.length} ${App.plural(cards.length, 'карта', 'карты', 'карт')}</span><span class="lg">${n('legendary')} ${App.plural(n('legendary'), 'легендарная', 'легендарные', 'легендарных')}</span><span class="rr">${n('rare')} ${App.plural(n('rare'), 'редкая', 'редкие', 'редких')}</span>`;
     const rank = { legendary: 0, rare: 1, common: 2 };
-    $('#finCards').innerHTML = cards.slice().sort((a, b) => Number(b.id === 'summary') - Number(a.id === 'summary') || rank[a.rarity] - rank[b.rarity]).map((c, k) => `<button class="mini" data-i="${d.items.indexOf(c)}" style="animation-delay:${k * 0.012}s" aria-label="${esc(c.title + ': ' + c.value)}">${cardHTML(c, d)}</button>`).join('');
+    $('#finCards').innerHTML = cards.slice().sort((a, b) => Number(b.id === 'summary') - Number(a.id === 'summary') || rank[a.rarity] - rank[b.rarity]).map((c, k) => `<button class="mini" data-i="${d.items.indexOf(c)}" style="animation-delay:${k * 0.012}s" aria-label="${esc(c.title + ': ' + c.value)}">${cardHTML(c)}</button>`).join('');
     $('#momentsTitle').hidden = !mos.length;
     $('#momentsTitle').textContent = 'Моменты из чата · ' + mos.length;
     $('#finMoments').innerHTML = mos.map((m) => `<button class="mini mo r-${m.rarity}" data-i="${d.items.indexOf(m)}">${App.icon(m.icon)}${esc(m.title)}<small>${esc(m.date)}</small></button>`).join('');
@@ -491,7 +492,7 @@
   }
   function openItem(i) {
     const it = S.deck.items[i];
-    $('#itemBox').innerHTML = it.type === 'card' ? `<div class="modal-card"><div class="tilt" id="mtilt" style="width:100%">${cardHTML(it, S.deck)}</div></div>` : `<div style="height:62dvh;margin-bottom:14px">${momentHTML(it, S.deck)}</div>`;
+    $('#itemBox').innerHTML = it.type === 'card' ? `<div class="modal-card"><div class="tilt" id="mtilt" style="width:100%">${cardHTML(it)}</div></div>` : `<div style="height:62dvh;margin-bottom:14px">${momentHTML(it, S.deck)}</div>`;
     if (it.type === 'card') App.tiltTarget($('#mtilt'));
     $('#itemShare').onclick = () => share(it);
     openSheet('#itemSheet');
@@ -573,7 +574,7 @@
     const qs = new URLSearchParams(location.search).get('skin');
     let skin = qs || CFG.skin;
     try { if (!qs) skin = localStorage.getItem('koloda-skin') || skin; } catch {}
-    $('#skins').innerHTML = Object.entries(CFG.skins).map(([k, s]) =>
+    $('#skins').innerHTML = CFG.availableSkins.map(k => [k, CFG.skins[k]]).map(([k, s]) =>
       `<button class="choice skin" data-skin="${k}"><i style="--color:${s.accent}"></i><span>${esc(s.title)}</span>${App.icon('check')}</button>`
     ).join('');
     $('#skinBtn').hidden = !CFG.showSkinPicker;
@@ -585,7 +586,8 @@
       try { localStorage.setItem('koloda-skin', b.dataset.skin); } catch {}
       closeSheets();
     };
-    applySkin(Object.hasOwn(CFG.skins, skin) ? skin : CFG.skin);
+    applySkin(CFG.availableSkins.includes(skin) ? skin : CFG.skin);
+    setPeriod(S.period);
 
     $('#periodBtn').onclick = periodMenu;
     $('#chips').onclick = (e) => {
@@ -648,28 +650,82 @@
 
     // раскрытие: тап, свайп, клавиши
     const stage = $('#stage');
-    let sx = 0, sy = 0, st = 0;
-    stage.addEventListener('pointerdown', (e) => { sx = e.clientX; sy = e.clientY; st = performance.now(); });
-    stage.addEventListener('pointermove', (e) => { const t = $('#tilt'); if (t) App.pointerTilt(e, t); });
-    stage.addEventListener('pointerleave', App.resetTilt);
-    stage.addEventListener('pointerup', (e) => {
-      const dx = e.clientX - sx, dy = e.clientY - sy;
-      if (e.target.closest('button') || e.target.closest('.ph-body') && Math.abs(dy) > 8) return;
-      if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) return go(S.idx + (dx < 0 ? 1 : -1));
-      if (Math.abs(dx) < 10 && Math.abs(dy) < 10 && performance.now() - st < 400) {
-        const r = stage.getBoundingClientRect();
-        go(S.idx + (e.clientX - r.left < r.width * 0.28 ? -1 : 1));
-      }
+    const slot = $('#slot');
+    let drag;
+    function resetDrag() {
+      drag = null;
+      slot.style.transform = '';
+      slot.classList.remove('dragging-card');
       App.resetTilt();
+    }
+    stage.addEventListener('pointerdown', e => {
+      if (!e.isPrimary || e.button !== 0 || e.target.closest('button')) return;
+      drag = { id: e.pointerId, x: e.clientX, y: e.clientY, start: performance.now() };
+      stage.setPointerCapture(e.pointerId);
     });
+    stage.addEventListener('pointermove', e => {
+      if (!drag) {
+        const t = $('#tilt');
+        if (t && e.pointerType === 'mouse') App.pointerTilt(e, t);
+        return;
+      }
+      if (drag.id !== e.pointerId || reduced.matches) return;
+      const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+      if (Math.abs(dx) < 6 || Math.abs(dx) < Math.abs(dy)) return;
+      const x = dx > 0 && !S.idx ? dx * .18 : dx;
+      slot.classList.add('dragging-card');
+      slot.style.transform = `translateX(${x}px) rotate(${x / 28}deg)`;
+    });
+    stage.addEventListener('pointerup', e => {
+      if (!drag || e.pointerId !== drag.id) return;
+      const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+      const elapsed = performance.now() - drag.start;
+      resetDrag();
+      if (Math.abs(dx) > 42 && Math.abs(dx) > Math.abs(dy) * 1.2) go(S.idx + (dx < 0 ? 1 : -1));
+      else if (Math.hypot(dx,dy) < 10 && elapsed < 400) {
+        const r = stage.getBoundingClientRect();
+        go(S.idx + (e.clientX - r.left < r.width * .32 ? -1 : 1));
+      }
+    });
+    stage.addEventListener('lostpointercapture', resetDrag);
+    stage.addEventListener('pointercancel', resetDrag);
+    stage.addEventListener('pointerleave', App.resetTilt);
+    stage.addEventListener('dragstart', e => e.preventDefault());
     $('#nextBtn').onclick = () => go(S.idx + 1);
     $('#revShare').onclick = () => share(S.deck.items[S.idx]);
     $('#revBack').onclick = back;
     $('#revSkip').onclick = finale;
     addEventListener('keydown', (e) => {
+      if ($('#movie').open) return;
       if (S.screen === 'reveal' && !$('.sheet.on')) { if (e.key === 'ArrowRight') go(S.idx + 1); if (e.key === 'ArrowLeft') go(S.idx - 1); }
       if (e.key === 'Escape') { if ($('.sheet.on')) closeSheets(); else back(); }
     });
+
+    // Для записи экрана берём только агрегаты без текста переписки и имён.
+    const movie = $('#movie'), movieStop = $('#movieStop');
+    let slideTimer;
+    movie.onclose = () => {
+      clearTimeout(slideTimer);
+      movieStop.replaceChildren();
+    };
+    movieStop.onclick = () => movie.close();
+    $('#cinema').onclick = () => {
+      const safe = ['peak','total','streak','longday','summary'];
+      const slides = S.deck.items.filter(it => it.type === 'card' && safe.includes(it.id));
+      let index = 0;
+      function slide() {
+        const it = slides[index];
+        movie.style.setProperty('--scene', App.palette(it)[1]);
+        const clean = { id: it.id, rarity: it.rarity, no: it.no, title: it.title, value: it.value,
+          caption: it.id === 'total' ? S.deck.period.text : it.caption };
+        movieStop.innerHTML = '<div class="flip e-' + it.rarity + '">' + cardHTML(clean, true) + '</div>';
+        App.playSticker($('.sticker', movieStop), it.id);
+        index = (index + 1) % slides.length;
+        slideTimer = setTimeout(slide, it.rarity === 'legendary' ? 3500 : 2450);
+      }
+      movie.showModal();
+      slide();
+    };
 
     // финал
     $('#final').addEventListener('click', (e) => { const b = e.target.closest('[data-i]'); if (b && b.closest('.grid')) openItem(+b.dataset.i); });

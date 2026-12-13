@@ -5,13 +5,14 @@
 */
 globalThis.CONFIG = {
   name: 'Колода',
-  hook: 'Ваша переписка в картах',
+  hook: 'Итоги года в Telegram',
   lead: 'Собери из чата в Telegram карты со статистикой и яркими моментами.',
   privacy: 'Текст остаётся на устройстве. В журнал идут профиль, имя, размер и тип файла',
 
   // Оформление по умолчанию: neutral | newyear | birthday | valentine | summer
   // Можно переключить и адресом: index.html?skin=newyear
   skin: 'newyear',
+  availableSkins: ['newyear', 'valentine'],
   showSkinPicker: true, // показывать переключатель оформлений на главном экране
 
   // Ссылка, которая печатается внизу картинок для сторис (пусто — не печатать)
@@ -34,7 +35,7 @@ globalThis.CONFIG = {
     legendary: { label: 'Легендарная', color: '#ffc94a' },
   },
 
-  periods: { all: 'За всё время', year: 'Последний год', month: 'Последний месяц', custom: 'Свои даты' },
+  periods: { all: 'За всё время', year: String(new Date().getFullYear()) + ' год', month: 'Последний месяц', custom: 'Свои даты' },
 
   /*
     Ключ темы определяет набор карт в stats.js и оформление в fx.js.
@@ -52,18 +53,18 @@ globalThis.CONFIG = {
       finale: 'Коллекция собрана',
     },
     newyear: {
-      title: 'Новый год',
-      exampleTitle: 'Слово года', example: 'грязнулька',
-      accent: '#977aff',
-      accent2: '#c5c0ff',
-      bg: '#0b0b1c',
+      title: 'Итоги года',
+      exampleTitle: 'Слово года', example: 'капибара',
+      accent: '#0085dc',
+      accent2: '#affcff',
+      bg: '#0872ce',
       winter: true,
-      lead: 'Найди поздравление под бой курантов, разговоры о снеге и главные слова вашей переписки.',
+      lead: 'Узнайте ваше слово года и вспомните, с чего всё началось.',
       particles: 'snow',
       packTitle: '{name}',
-      packSub: 'новогодний выпуск',
-      hook: 'Новогодняя колода',
-      finale: 'Новогодняя коллекция',
+      packSub: 'итоги года',
+      hook: 'Ваш год в Telegram',
+      finale: 'Ваши итоги',
     },
     birthday: {
       title: 'День рождения',
@@ -79,16 +80,16 @@ globalThis.CONFIG = {
       finale: 'Праздничная коллекция',
     },
     valentine: {
-      title: 'День всех влюблённых',
+      title: 'День святого Валентина',
       exampleTitle: 'Слова любви', example: 'люблю',
       lead: 'Узнай, кто чаще говорит комплименты и шлёт сердечки. Перечитай самые нежные сообщения.',
       accent: '#ff4f7b',
       accent2: '#ffd1dc',
-      bg: '#14070c',
+      bg: '#c02459',
       particles: 'hearts',
       packTitle: '{name}',
       packSub: 'выпуск 14 февраля',
-      hook: 'День всех влюблённых',
+      hook: 'День святого Валентина',
       finale: 'Ваши знаки внимания',
     },
     summer: {

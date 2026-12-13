@@ -47,8 +47,19 @@
   };
   App.ICONS = ICONS;
   App.icon = (n, cls) => `<svg class="i ${cls || ''}" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[n] || ICONS.star}"/></svg>`;
-  App.logo = () => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" aria-hidden="true"><rect x="3" y="7" width="21" height="27" rx="5" transform="rotate(-18 13 20)" fill="#8066fc"/><g transform="rotate(12 22 16)"><rect x="11" y="2" width="22" height="29" rx="5.5" stroke="#100e25" stroke-width="1.6" fill="#c2b3ff"/><path d="M22 7q1.2 8 8 9-7 1-8 9-1-8-8-9 7-1 8-9Z" fill="#4932ad"/></g></svg>`;
+  App.logo = () => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" aria-hidden="true"><rect x="3" y="7" width="21" height="27" rx="5" transform="rotate(-18 13 20)" fill="#85edff"/><g transform="rotate(12 22 16)"><rect x="11" y="2" width="22" height="29" rx="5.5" stroke="#1176ba" stroke-width="1.6" fill="#ffffff"/><path d="M22 7q1.2 8 8 9-7 1-8 9-1-8-8-9 7-1 8-9Z" fill="#0683ee"/></g></svg>`;
   // Общие карты сохраняют свой стикер в любой колоде. Обложки и финалы зависят от темы.
+  const colors = {
+    ice: ['#09b8fe','#0752bf'], mint: ['#00cabb','#006375'],
+    flame: ['#ff9029','#c12b37'], rose: ['#ff6696','#b51355'],
+    night: ['#398eff','#143d9b'], gold: ['#ffbb31','#ac3816']
+  };
+  App.palette = it => {
+    if (it.rarity === 'legendary') return colors.gold;
+    if (App.skinName === 'valentine') return it.no % 2 ? colors.rose : ['#ff907a','#bc244d'];
+    const fixed = {word:'ice', total:'mint', peak:'rose', streak:'flame', night:'night', months:'night', starter:'rose'};
+    return colors[fixed[it.id] || ['mint','rose','ice','flame','night'][it.no % 5]] || colors.ice;
+  };
   App.stickerSrc = (id, animate = false) => {
     const themed = (id === 'summary' || id === 'pack') && App.skinName !== 'neutral';
     const key = themed ? App.skinName + '-' + id : id;
@@ -58,6 +69,32 @@
     '<img class="sticker" alt="" draggable="false" decoding="async" src="' + App.stickerSrc(id) + '">';
 
   // Готовим только следующую анимацию. Загрузка в Blob не запускает её до показа карты.
+  // Длительность цикла WebP в мс. После него возвращаем постер 336px.
+  const duration = {
+    "birthday-pack": 3000, "birthday-summary": 3000, "birthdays": 3000, "compliments": 3000,
+    "cuteday": 3000, "emoji": 3000, "festive": 3000, "gifts": 800,
+    "greetings": 3000, "hearts": 3000, "heartStickers": 3000, "heat": 3000,
+    "hour": 3000, "hugs": 3000, "laugh": 3000, "longday": 3000,
+    "longest": 3000, "loveYou": 3000, "m-birthday": 3000, "m-compliment": 3000,
+    "m-cute": 3000, "m-festive": 3000, "m-first": 3000, "m-funny": 2700,
+    "m-outside": 3000, "m-risky": 3000, "m-silence": 2767, "m-travel": 3000,
+    "m-unexp": 3000, "m-wish": 3000, "m-wish-you": 3000, "months": 3000,
+    "newyear-pack": 3000, "newyear-summary": 3000, "night": 3000, "outside": 3000,
+    "pack": 3000, "peak": 3000, "quiet": 3000, "short": 3000,
+    "silence": 3000, "snow": 3000, "speed": 3000, "starter": 2033,
+    "sticker": 2500, "streak": 3000, "summary": 3000, "summer-pack": 2500,
+    "summer-summary": 3000, "total": 3000, "travel": 3000, "typos": 3000,
+    "valentine-pack": 3000, "valentine-summary": 3000, "voice": 2667, "wishes": 3000,
+    "word": 3000
+  };
+  const saveTraffic = () => navigator.connection?.saveData || /(^|-)2g$/.test(navigator.connection?.effectiveType);
+  function showAnimation(img, frame, src) {
+    const key = src.split('/').pop().replace('-anim.webp', '');
+    img.replaceWith(frame);
+    if (duration[key]) setTimeout(() => {
+      if (frame.isConnected) frame.replaceWith(img);
+    }, duration[key]);
+  }
   let nextSticker, activeSticker;
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
   function animation(src) {
@@ -72,13 +109,18 @@
     if (!id) return;
     const poster = new Image();
     poster.src = App.stickerSrc(id);
-    if (motion.matches || location.protocol === 'file:') return;
+    if (motion.matches || saveTraffic() || location.protocol === 'file:') return;
     nextSticker = animation(App.stickerSrc(id, true));
   };
   App.playSticker = async (img, id) => {
-    if (motion.matches) return;
+    if (motion.matches || saveTraffic()) return;
     const src = App.stickerSrc(id, true);
-    if (location.protocol === 'file:') { img.src = src; return; }
+    if (location.protocol === 'file:') {
+      const local = img.cloneNode(false);
+      local.src = src;
+      try { await local.decode(); if (img.isConnected) showAnimation(img, local, src); } catch {}
+      return;
+    }
     const pending = nextSticker?.src === src ? nextSticker : animation(src);
     if (pending === nextSticker) nextSticker = null;
     if (img.closest('#slot')) {
@@ -94,7 +136,7 @@
     try {
       await frame.decode();
       if (!img.isConnected || motion.matches) return;
-      img.replaceWith(frame);
+      showAnimation(img, frame, src);
     } catch {
       // Сохраняем статичную версию, если WebView не декодировал анимацию.
     } finally {

@@ -210,3 +210,11 @@ test('Стикеры всех 57 позиций имеют постер и ра�
     assert.ok(frames > 1, id);
   }
 });
+
+test('Итоги за указанный календарный год и два доступных выпуска', () => {
+  const chat = App.demo.personal();
+  const result = App.buildDeck(chat, {kind: 'year', year: 2025}, 'newyear');
+  assert.equal(result.period.text, '2025 год');
+  assert.equal(result.count, chat.msgs.filter(m => new Date(m.t).getFullYear() === 2025).length);
+  assert.deepEqual(CONFIG.availableSkins, ['newyear', 'valentine']);
+});

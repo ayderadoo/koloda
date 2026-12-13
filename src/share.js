@@ -75,7 +75,10 @@
     ctx.shadowColor = col + '66';
     ctx.shadowBlur = 70;
     rr(ctx, 0, 0, 780, 1092, 52);
-    ctx.fillStyle = '#131129';
+    const [tone, deep] = App.palette(it);
+    const wash = ctx.createLinearGradient(0, 0, 0, 980);
+    wash.addColorStop(0, tone); wash.addColorStop(.8, deep);
+    ctx.fillStyle = wash;
     ctx.fill();
     ctx.shadowBlur = 0;
     ctx.clip();
@@ -93,18 +96,19 @@
     ctx.font = `600 36px ${BODY}`;
     const titles = wrap(ctx, it.title, 658, 2);
     let y = Math.min(646, 945 - area - lines.length * fs * 1.09 - caption.length * 45 - (titles.length - 1) * 43);
-    const size = Math.min(272, y - 145);
+    const size = Math.min(470, y - 145);
     if (art && size > 40) ctx.drawImage(art, (780 - size) / 2, 75 + (y - size) / 2, size, size);
     else icon(ctx, it.icon, 340, y / 2, 100, col);
     ctx.lineWidth = 10; ctx.strokeStyle = col; rr(ctx, 3, 3, 774, 1086, 50); ctx.stroke();
     ctx.globalAlpha = .6; ctx.lineWidth = 2; rr(ctx, 16, 16, 748, 1060, 39); ctx.stroke(); ctx.globalAlpha = 1;
     ctx.font = `700 30px ${BODY}`; ctx.textAlign = 'left';
-    const label = window.CONFIG.rarities[it.rarity].label;
-    rr(ctx, 46, 46, ctx.measureText(label).width + 86, 58, 29);
-    ctx.fillStyle = '#131129dd'; ctx.fill(); ctx.lineWidth = 2; ctx.stroke();
-    ctx.fillStyle = col; ctx.fillText('★  ' + label, 66, 86);
-    ctx.textAlign = 'right'; ctx.fillStyle = '#fff';
-    ctx.fillText('№' + it.no + ' из ' + deck.items.length, 724, 86);
+    if (it.rarity !== 'common') {
+      const label = window.CONFIG.rarities[it.rarity].label;
+      rr(ctx, 46, 46, ctx.measureText(label).width + 86, 58, 29);
+      ctx.fillStyle = '#131129dd'; ctx.fill(); ctx.lineWidth = 2; ctx.stroke();
+      ctx.fillStyle = col; ctx.fillText('★  ' + label, 66, 86);
+    }
+    ctx.fillStyle = '#fff';
     ctx.textAlign = 'center';
     ctx.font = `600 36px ${BODY}`;
     for (const title of titles) { ctx.fillText(title, 390, y); y += 43; }

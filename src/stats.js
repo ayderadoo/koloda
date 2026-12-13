@@ -33,7 +33,10 @@
   App.periodBounds = function (chat, p) {
     const first = chat.msgs[0].t, last = chat.msgs[chat.msgs.length - 1].t;
     const L = new Date(last);
-    if (p.kind === 'year') return { from: new Date(L.getFullYear(), 0, 1).getTime(), to: new Date(L.getFullYear() + 1, 0, 1).getTime() - 1, label: String(L.getFullYear()), text: L.getFullYear() + ' год' };
+    if (p.kind === 'year') {
+      const year = p.year ?? L.getFullYear();
+      return { from: new Date(year, 0, 1).getTime(), to: new Date(year + 1, 0, 1).getTime() - 1, label: String(year), text: year + ' год' };
+    }
     if (p.kind === 'month') {
       const from = new Date(L.getFullYear(), L.getMonth(), 1).getTime();
       return { from, to: new Date(L.getFullYear(), L.getMonth() + 1, 1).getTime() - 1, label: MONTHS[L.getMonth()], text: MONTHS[L.getMonth()] + ' ' + L.getFullYear() };
@@ -261,7 +264,7 @@
     const dk = [...days.keys()].sort((a, b) => a - b).map((k) => keyDate(k).getTime());
     let run = 1, best = 1, bestEnd = dk[0];
     for (let i = 1; i < dk.length; i++) { run = Math.round((dk[i] - dk[i - 1]) / DAY) === 1 ? run + 1 : 1; if (run > best) { best = run; bestEnd = dk[i]; } }
-    if (best >= 5) card({ id: 'streak', icon: 'flame', title: 'Без перерыва', value: best + ' ' + plural(best, 'день', 'дня', 'дней'), caption: 'Каждый день с ' + dShort(bestEnd - (best - 1) * DAY) + ' по ' + dShort(bestEnd), score: clamp(best / 120) });
+    if (best >= 5) card({ id: 'streak', icon: 'flame', title: 'Дни подряд', value: best + ' ' + plural(best, 'день', 'дня', 'дней'), caption: 'Каждый день с ' + dShort(bestEnd - (best - 1) * DAY) + ' по ' + dShort(bestEnd), score: clamp(best / 120) });
 
     /* нежность */
     let cuteBest = null;
@@ -447,7 +450,7 @@
 
     // начало
     const fi = msgs.findIndex((m) => m.kind === 'text');
-    if (fi >= 0) moment({ id: 'm-first', icon: 'door', title: period.kind === 'all' ? 'С чего всё началось' : 'Первое сообщение периода', caption: 'Первая фраза в выбранной переписке', score: 0.35 }, msgs[fi]);
+    if (fi >= 0) moment({ id: 'm-first', icon: 'door', title: period.kind === 'all' ? 'С чего всё началось' : period.kind === 'year' ? 'С чего начался год' : 'Первое сообщение периода', caption: 'Первая фраза в выбранной переписке', score: 0.35 }, msgs[fi]);
 
     /* редкость: по силе вывода, с гарантией хотя бы одной легендарной */
     const assign = (list, nLeg, nRare) => {
@@ -500,7 +503,7 @@
         ...(vsum ? [['Записей', num(vsum)]] : []), ...(wordCard ? [['Слово', wordCard.value]] : [])],
     };
     if (theme !== 'neutral') {
-      summary.title = globalThis.CONFIG.skins[theme].title;
+      summary.title = theme === 'newyear' ? 'Ваш ритм' : globalThis.CONFIG.skins[theme].title;
       if (metrics.length) {
         summary.rows = [...metrics.slice(0, 3), ['Всего сообщений', num(msgs.length)]];
         if (theme !== 'newyear') {
