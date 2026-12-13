@@ -7,7 +7,7 @@
 <title>Колода — итоги года</title>
 <meta name="description" content="Преврати переписку из Telegram в коллекционные карты со статистикой и любимыми моментами. Файл остаётся на устройстве.">
 <link rel="icon" href="src/art/icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="src/styles.css?v=3">
+<link rel="stylesheet" href="src/styles.css?v=4">
 <script>
   // Telegram Mini App: скрипт клиента подключается только внутри Telegram
   if (/tgWebApp/.test(location.hash + location.search)) {
@@ -79,11 +79,11 @@
     <div class="bar"><button class="icon-btn" id="packBack" aria-label="Назад" data-ic="back"></button><div class="meta" id="packMeta"></div><span style="width:44px"></span></div>
     <div class="pk-stage">
       <div class="pk-glow"></div>
-      <div class="pack" id="packEl" role="button" tabindex="0" aria-label="Зажми, чтобы открыть пачку">
-        <div class="pk-part body"><div class="foil"></div><div class="crimp b"></div>
+      <div class="pack" id="packEl" role="button" tabindex="0" aria-label="Зажми, чтобы открыть футляр">
+        <div class="pk-part body"><div class="foil"></div>
           <div class="pk-label"><div class="pk-art"></div><div class="pt" id="packTitle"></div><div class="ps" id="packSub"></div><div class="pc" id="packCount"></div></div>
         </div>
-        <div class="pk-part top"><div class="foil"></div><div class="crimp t"></div></div>
+        <div class="pk-part top"><div class="foil"></div><div class="edition" id="edition"></div></div>
         <div class="seam"></div>
       </div>
       <div class="burst-cards"><div class="back"></div><div class="back"></div><div class="back"></div></div>
@@ -241,14 +241,14 @@
 <div class="toast" id="toast" role="status"></div>
 <div class="sr" aria-live="polite" id="live"></div>
 
-<script src="src/config.js?v=3"></script>
-<script src="src/gate.js?v=3"></script>
-<script src="src/fx.js?v=3"></script>
-<script src="src/demo.js?v=3"></script>
-<script src="src/parse.js?v=3"></script>
-<script src="src/stats.js?v=3"></script>
-<script src="src/analysis.js?v=3"></script>
-<script src="src/share.js?v=3"></script>
-<script src="src/app.js?v=3"></script>
+<script src="src/config.js?v=4"></script>
+<script src="src/gate.js?v=4"></script>
+<script src="src/fx.js?v=4"></script>
+<script src="src/demo.js?v=4"></script>
+<script src="src/parse.js?v=4"></script>
+<script src="src/stats.js?v=4"></script>
+<script src="src/analysis.js?v=4"></script>
+<script src="src/share.js?v=4"></script>
+<script src="src/app.js?v=4"></script>
 </body>
 </html>

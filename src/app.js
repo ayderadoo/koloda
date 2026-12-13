@@ -125,7 +125,7 @@
     let day = '';
     const bubs = it.lines.map((m) => { const dd = App.dLong(m.t); const sep = dd !== day ? '<div class="ph-date">' + esc(dd) + '</div>' : ''; day = dd; return sep + bubble(m, deck).replace('class="bub', `style="animation-delay:${(delay += 0.14).toFixed(2)}s" class="bub`); }).join('');
     return `<div class="moment" style="--rc:${R.color}">
-      <div class="mo-head">${App.sticker(it.id)}<span class="pill" ${it.rarity === 'common' ? 'hidden' : ''} style="--rc:${R.color}">${App.icon('star')}${R.label}</span><h2>${esc(it.title)}</h2><p>${esc(it.caption)}</p></div>
+      <div class="mo-head">${App.sticker(it.id)}<div><span class="pill" ${it.rarity === 'common' ? 'hidden' : ''} style="--rc:${R.color}">${App.icon('star')}${R.label}</span><h2>${esc(it.title)}</h2><p>${esc(it.caption)}</p></div></div>
       <div class="phone">
         <div class="ph-bar">${App.icon('back')}<div class="ava">${esc(App.initials(peer))}</div><div class="who"><b>${esc(peer)}</b><small>${sub}</small></div>${App.icon('dots')}</div>
         <div class="ph-body">${bubs}</div>
@@ -338,13 +338,6 @@
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   function clearEffects() { clearTimeout(burstTimer); clearTimeout(buzzTimer); }
   let hold = { p: 0, down: false, done: false, last: 0, ticks: 0 };
-  function zigzag() {
-    const y = 18, n = 16, pts = [];
-    for (let i = 0; i <= n; i++) pts.push([(i / n) * 100, y + (i % 2 ? 2.2 : -1.2)]);
-    const top = 'polygon(0 0,100% 0,' + pts.slice().reverse().map((p) => p[0] + '% ' + p[1] + '%').join(',') + ')';
-    const body = 'polygon(' + pts.map((p) => p[0] + '% ' + p[1] + '%').join(',') + ',100% 100%,0 100%)';
-    $('.pk-part.top').style.clipPath = top; $('.pk-part.body').style.clipPath = body;
-  }
   function preparePack() {
     const d = S.deck;
     const cover = $('.pk-art');
@@ -360,8 +353,8 @@
     $('.ring .rf').style.strokeDashoffset = '100';
     $('.ring').style.opacity = $('.seam').style.opacity = 0;
     hold = { p: 0, down: false, done: false, last: 0, ticks: 0 };
-    $('#packHint').innerHTML = '<span class="dot"></span>Зажми пачку и держи';
-    zigzag();
+    $('#packHint').innerHTML = '<span class="dot"></span>Зажми футляр, чтобы открыть';
+    $('#edition').textContent = App.skinName === 'valentine' ? '14 февраля' : S.period.kind === 'year' ? d.period.label : 'Коллекция';
   }
   function holdStart(e) {
     if (hold.done || hold.down || S.screen !== 'pack' || (e && e.button !== 0)) return;

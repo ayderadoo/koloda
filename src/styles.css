@@ -270,10 +270,10 @@ h1 { font: 800 clamp(32px, 9.8vw, 44px)/1.04 var(--display); margin: 0; letter-s
   background: repeating-linear-gradient(110deg, transparent 0%, #ff0080 8%, #ffcc00 11%, #33ff99 14%, #00ccff 17%, #9966ff 20%, transparent 28%, transparent 40%);
   background-size: 300% 300%;
   background-position: calc(var(--mx, 50) * 1%) calc(var(--my, 50) * 1%);
-  mix-blend-mode: color-dodge; opacity: .05;
+  mix-blend-mode: normal; opacity: .05;
 }
 .r-rare .holo, .r-legendary .holo { opacity: .045; }
-.glare { background: radial-gradient(circle at calc(var(--mx, 50) * 1%) calc(var(--my, 30) * 1%), #ffffff45, transparent 45%); mix-blend-mode: overlay; }
+.glare { background: radial-gradient(circle at calc(var(--mx, 50) * 1%) calc(var(--my, 30) * 1%), #ffffff45, transparent 45%); opacity:.32; }
 .flip .c-val, .flip .c-cap { animation: scoreIn .36s var(--delay, .04s) ease-out backwards; }
 .flip .c-bar b, .flip .c-hours i { animation: scoreIn .46s var(--delay, .1s) ease-out backwards; transform-origin: bottom; }
 .flip.e-rare { --delay: .24s; }
@@ -298,7 +298,7 @@ h1 { font: 800 clamp(32px, 9.8vw, 44px)/1.04 var(--display); margin: 0; letter-s
 .segs i.now { background: linear-gradient(90deg, var(--ink) 50%, rgba(255, 255, 255, 0.16) 50%); background-size: 200% 100%; animation: segfill 0.6s forwards; }
 @keyframes segfill { from { background-position: 100% 0; } to { background-position: 0 0; } }
 .stage { flex: 1; min-height: 0; position: relative; display: grid; place-items: center; perspective: 1100px; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
-.rays { position: absolute; width: 170%; aspect-ratio: 1; border-radius: 50%; opacity: 0; transition: opacity 0.8s; background: repeating-conic-gradient(from 0deg, color-mix(in srgb, var(--rc, var(--leg)) 55%, transparent) 0 6deg, transparent 6deg 20deg); mask: radial-gradient(closest-side, #000, transparent 80%); -webkit-mask: radial-gradient(closest-side, #000, transparent 80%); animation: spin 22s linear infinite; pointer-events: none; }
+.rays { position: absolute; width: 122%; aspect-ratio: 1; border-radius: 50%; opacity: 0; transition: opacity 0.8s; background: repeating-conic-gradient(from 0deg, color-mix(in srgb, var(--rc, var(--leg)) 55%, transparent) 0 6deg, transparent 6deg 20deg); mask: radial-gradient(closest-side, #000, transparent 80%); -webkit-mask: radial-gradient(closest-side, #000, transparent 80%); animation: spin 22s linear infinite; pointer-events: none; }
 .stage.glory .rays { opacity: 0.65; }
 .stage.glow-rare .rays { opacity: 0.3; }
 .slot { position: absolute; inset: 0; width: 100%; height: 100%; display: grid; place-items: center; }
@@ -516,7 +516,7 @@ body {
   --sky:var(--acc); --mute:#ffffffeb; --ink:#fff; --faint:#ffffff45;
   background:linear-gradient(#04356038,transparent 22%),radial-gradient(ellipse 90% 64% at 42% 26%,color-mix(in srgb,var(--sky) 65%,white),transparent 85%),
     linear-gradient(165deg,var(--sky),color-mix(in srgb,var(--sky) 60%,var(--bg)) 43%,color-mix(in srgb,var(--bg) 69%,#07234d));
-  transition:--sky .4s;
+  transition:none;
 }
 .winter body { --sky:#00b3f3 }
 .btn.main,.gate a.btn.main {background:white;color:var(--bg);box-shadow:0 5px 12px #082e641f;font-weight:800}
@@ -562,7 +562,7 @@ html:not(.winter) .sample.center {--paper:#ff93aa;--base:#ca144c}
 .card.r-rare .holo {opacity:.09}
 .card .in {font-size:5cqw;padding:16cqw 6cqw 11cqw;justify-content:center}
 .card .in .card-art {flex:0 1 68cqw;margin:0 0 3cqw;min-height:10cqw}
-.card-art .sticker {width:69cqw;max-height:68cqw;filter:drop-shadow(0 2cqw 2cqw #00174022)}
+.card-art .sticker {width:69cqw;max-height:68cqw;}
 .c-top {justify-content:center;top:5cqw;text-shadow:none}
 .pill {background:#06284f99;color:white;box-shadow:inset 0 0 0 1px #ffffff75}
 .r-legendary .pill {color:#66320b;background:#ffecab}
@@ -612,3 +612,61 @@ html:not(.winter) .sample.center {--paper:#ff93aa;--base:#ca144c}
   .hint {font-size:11px}
   .brand {font-size:21px}
 }
+
+/* Футляр из двух частей с отдельной крышкой */
+.app {max-width:500px}
+#reveal {padding-inline:9px;padding-top:calc(var(--st) + 9px);padding-bottom:calc(var(--sb) + 9px)}
+#reveal .segs {margin-bottom:4px}
+.stage .tilt {width:min(100cqw,72cqh,448px);aspect-ratio: .72}
+.stage {margin-block:4px}
+.pk-stage {container-type:size;min-height:0}
+.pack {width:min(90cqw,61cqh,348px);aspect-ratio:.68;container-type:inline-size;
+  --lacquer:#054685;--edge:#05244c;--shine:#148bbe;--gold:#ffe5a0;
+  border-radius:5% / 3.4%;box-shadow:0 1px 0 #fff9,0 7px 0 var(--edge),0 9px 0 #dcac5c,0 15px 0 var(--edge),0 28px 38px #001f4977}
+html:not(.winter) .pack {--lacquer:#9f194b;--edge:#590f31;--shine:#ff607f}
+.pack .pk-part {border-radius:inherit;overflow:hidden}
+.pack .pk-part.top {clip-path:inset(0 0 84% 0)}
+.pack .pk-part.body {clip-path:inset(15.8% 0 0 0)}
+.pack .foil {border-radius:inherit;inset:0;padding:1.1cqw;background:linear-gradient(135deg,#fff6d3,#c78c36 17%,#fff1be 38%,#a06828 66%,#fff7c6 87%,#c69048)}
+.pack .foil::before {content:'';position:absolute;inset:1.1cqw;border-radius:4% / 2.8%;
+  background:radial-gradient(ellipse 70% 51% at 50% 44%,var(--shine),transparent 78%),
+  linear-gradient(120deg,var(--edge),var(--lacquer) 47%,var(--edge));box-shadow:inset 0 0 4cqw #0006}
+.pack .foil::after {content:'';position:absolute;inset:4cqw;border-radius:3% / 2%;border:.36cqw solid #f8d38cb3}
+.pack .pk-part::after {opacity:.4;pointer-events:none}
+.pack .edition {position:absolute;top:0;width:100%;height:16%;display:flex;align-items:center;justify-content:center;gap:4cqw;
+  font:750 5.3cqw var(--display);text-transform:uppercase;letter-spacing:.23em;color:#ffe9b0;
+  background:linear-gradient(106deg,#ffffff09,transparent 70%),linear-gradient(90deg,#ab742e,#fff3ad,#bb7926,#ffffc7) bottom/100% 1.25cqw no-repeat}
+.edition::before,.edition::after {content:'✦';font-size:4cqw}
+.pack .pk-label {inset:16% 4% 4%;padding:0;justify-content:start}
+.pack .pk-art {position:relative;inset:auto;width:100%;height:60%;background:none;box-shadow:none;display:grid;place-items:center}
+.pk-art::before {content:'';position:absolute;inset:6% 0 0;
+  background:repeating-conic-gradient(#ffe7b682 0deg .6deg,transparent .9deg 9deg);
+  mask:radial-gradient(ellipse,#0000 35%,#000 54%,#0000 72%)}
+.pk-art::after {content:'✧';color:var(--gold);font-size:7cqw;position:absolute;left:9%;top:22%;text-shadow:68cqw 19cqw 0 #ffe9ac,2cqw 32cqw 0 #ffedc0,62cqw -4cqw 0 white}
+.pack .pk-art > .sticker {position:absolute;width:64%;margin:0;}
+.pack .pk-label .pt {font: bold 15.5cqw/1 Georgia,serif;letter-spacing:-.055em;background:linear-gradient(#fff8ce 20%,#f7c56d 55%,#fff0b9 86%);background-clip:text;color:transparent;filter:drop-shadow(0 2px 1px #00122b)}
+.pack .pk-label .ps {margin-top:2cqw;font:650 4.3cqw/1.25 var(--display);text-transform:uppercase;letter-spacing:.16em;color:#ffe4a2}
+.pack .pk-label .pc {margin-top:5cqw;font-size:4.45cqw;color:white;font-weight:500}
+.pack .seam {top:16%;box-shadow:0 0 22px 6px #ffdd7d}
+.pack.torn .pk-part.top {animation:liftCap .48s ease-in both}
+@keyframes liftCap {to{transform:translateY(-42%) rotate(-8deg);opacity:0}}
+.mo-head {display:flex;align-items:center;gap:10px;padding:0 3px}
+.mo-head .sticker {float:none;margin:0;width:clamp(55px,17vw,82px);flex:none}
+.mo-head h2 {font-size:clamp(19px,5.9vw,26px);margin:4px 0}
+@media (prefers-reduced-motion:no-preference) {
+  .pk-art img[src*="globe"], .card-art img[src*="fangs"],.sample img[src*="fangs"] {animation:sway 3.1s ease-in-out infinite}
+  @keyframes sway {0%,100%{transform:translateY(1%) rotate(-2deg)}50%{transform:translateY(-2%) rotate(2deg)}}
+}
+
+.light-fx body {transition:none}
+.light-fx .rays,.light-fx .glare,.light-fx .holo {display:none}
+.light-fx .pk-part::after {animation:none}
+.light-fx .ring .rf {filter:none}
+.light-fx .flip.e-rare,.light-fx .flip.e-legendary {animation:eCommon .3s ease-out both;--delay:.05s}
+@media (prefers-reduced-motion:reduce) {
+  .pack.torn .pk-part.top,.light-fx .flip {animation:none}
+}
+
+.bub.hl {animation:bubIn .32s both;box-shadow:0 0 0 2px #0b78b4}
+.light-fx .card-art .sticker {filter:none}
+.light-fx .pk-art::before {display:none}

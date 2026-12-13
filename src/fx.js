@@ -60,7 +60,9 @@
     const fixed = {word:'ice', total:'mint', peak:'rose', streak:'flame', night:'night', months:'night', starter:'rose'};
     return colors[fixed[it.id] || ['mint','rose','ice','flame','night'][it.no % 5]] || colors.ice;
   };
+  const coverArt = id => id === 'word' ? 'fangs' : id === 'pack' && App.skinName === 'newyear' ? 'globe' : null;
   App.stickerSrc = (id, animate = false) => {
+    if (coverArt(id)) return 'src/art/emoji/' + coverArt(id) + '.webp';
     const themed = (id === 'summary' || id === 'pack') && App.skinName !== 'neutral';
     const key = themed ? App.skinName + '-' + id : id;
     return 'src/art/emoji/' + key + (animate ? '-anim' : '') + '.webp';
@@ -109,11 +111,11 @@
     if (!id) return;
     const poster = new Image();
     poster.src = App.stickerSrc(id);
-    if (motion.matches || saveTraffic() || location.protocol === 'file:') return;
+    if (coverArt(id) || motion.matches || saveTraffic() || location.protocol === 'file:') return;
     nextSticker = animation(App.stickerSrc(id, true));
   };
   App.playSticker = async (img, id) => {
-    if (motion.matches || saveTraffic()) return;
+    if (coverArt(id) || motion.matches || saveTraffic()) return;
     const src = App.stickerSrc(id, true);
     if (location.protocol === 'file:') {
       const local = img.cloneNode(false);
@@ -166,16 +168,20 @@
   const amb = [], burst = [];
   let mode = 'dust', acc, acc2;
   let raf = 0, prev = 0;
+  // После устойчивых пропусков кадров снижаем нагрузку на весь сеанс.
+  let previousTick = 0, missed = 0;
+  let light = navigator.deviceMemory <= 2 || navigator.hardwareConcurrency <= 2;
+  document.documentElement.classList.toggle('light-fx', light);
   function schedule() {
     if (!raf && !reduce && !document.hidden && (amb.length || burst.length)) raf = requestAnimationFrame(frame);
   }
   document.addEventListener('visibilitychange', schedule);
-  function size() { dpr = Math.min(1.5, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); }
+  function size() { dpr = Math.min(light ? 1 : 1.25, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); }
   addEventListener('resize', size); size();
 
   function seedAmb() {
     amb.length = 0;
-    const n = reduce ? 0 : mode === 'snow' ? Math.min(100, Math.ceil(W / 10)) : 26;
+    const n = reduce ? 0 : light ? 12 : mode === 'snow' ? Math.min(100, Math.ceil(W / 10)) : 26;
     for (let i = 0; i < n; i++) amb.push(newAmb(true));
   }
   function newAmb(anywhere) {
@@ -201,6 +207,7 @@
 
   App.burst = function (x, y, n, colors, power) {
     if (reduce) return;
+    n = Math.min(n, light ? 16 : 70);
     power = power || 1;
     for (let i = 0; i < n; i++) {
       const a = Math.random() * Math.PI * 2, v = (2 + Math.random() * 9) * power;
@@ -212,7 +219,19 @@
   let t = 0;
   function frame(now) {
     raf = 0;
-    if (now - prev < (burst.length ? 15 : 40)) return schedule();
+    if (!light && previousTick) {
+      const dt = now - previousTick;
+      missed = dt > 26 && dt < 250 ? missed + 1 : Math.max(0, missed - .25);
+      if (missed >= 5) {
+        light = true;
+        document.documentElement.classList.add('light-fx');
+        burst.length = Math.min(16, burst.length);
+        amb.length = Math.min(12, amb.length);
+        size();
+      }
+    }
+    previousTick = now;
+    if (now - prev < (burst.length ? (light ? 30 : 15) : 40)) return schedule();
     prev = now;
     t += 0.016;
     ctx.clearRect(0, 0, W, H);

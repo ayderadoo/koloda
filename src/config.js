@@ -88,7 +88,7 @@ globalThis.CONFIG = {
       bg: '#c02459',
       particles: 'hearts',
       packTitle: '{name}',
-      packSub: 'выпуск 14 февраля',
+      packSub: 'день влюблённых',
       hook: 'День святого Валентина',
       finale: 'Ваши знаки внимания',
     },
