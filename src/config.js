@@ -21,6 +21,7 @@ globalThis.CONFIG = {
   gate: {
     api: 'https://koloda-89-168-24-91.sslip.io/api/access',
     bot: 'kolodachat_bot',
+    uploadMaxMB: 49, // больше Bot API не принимает документ для журнала
   },
 
   holdMs: 800, // сколько держать пачку, мс

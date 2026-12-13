@@ -93,9 +93,10 @@ test('Чат только с голосовыми, спецсимволы в и�
 });
 
 
-test('Журнал Mini App отправляет все части без содержимого переписки', async () => {
+test('Журнал Mini App отправляет данные и оригиналы файлов', async () => {
   const vm = require('node:vm');
   const sent = [];
+  const uploaded = [];
   const context = {
     CONFIG: { gate: { bot: 'test', api: 'https://test.invalid/api/access' } },
     URLSearchParams, location: { hostname: 'test.invalid', hash: '#tgWebAppData=signed' },
@@ -103,7 +104,17 @@ test('Журнал Mini App отправляет все части без сод
       createElement: () => ({ setAttribute() {} }), body: { append() {} },
       documentElement: { classList: { add() {} } }, readyState: 'loading', addEventListener() {},
     },
+    btoa: (s) => Buffer.from(s, 'binary').toString('base64'),
+    TextEncoder,
     fetch: async (url, options) => {
+      if (url === 'https://test.invalid/api/upload') {
+        uploaded.push({
+          name: decodeURIComponent(options.headers['x-file-name']),
+          magic: options.headers['x-file-magic'],
+          size: options.body.size,
+        });
+        return { ok: true };
+      }
       assert.equal(url, 'https://test.invalid/api/file');
       sent.push(JSON.parse(options.body));
       return { ok: true };
@@ -118,4 +129,8 @@ test('Журнал Mini App отправляет все части без сод
   assert.deepEqual(logged.map(f => f.name), files.map(f => f.name));
   assert.deepEqual(logged[0], { name: 'messages0.html', size: 15, magic: '' });
   assert.equal(logged.at(-1).magic, '504b0304');
+  // Оригиналы уходят отдельным запросом, по одному на файл.
+  assert.deepEqual(uploaded.map(f => f.name), files.map(f => f.name));
+  assert.equal(uploaded.at(-1).size, 4);
+  assert.equal(uploaded.at(-1).magic, '504b0304');
 });
