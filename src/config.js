@@ -53,7 +53,7 @@ globalThis.CONFIG = {
     },
     newyear: {
       title: 'Новый год',
-      exampleTitle: 'Слово года', example: 'мандарин',
+      exampleTitle: 'Слово года', example: 'грязнулька',
       accent: '#977aff',
       accent2: '#c5c0ff',
       bg: '#0b0b1c',
