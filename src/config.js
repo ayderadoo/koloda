@@ -15,8 +15,8 @@ globalThis.CONFIG = {
   availableSkins: ['newyear', 'valentine'],
   showSkinPicker: true, // показывать переключатель оформлений на главном экране
 
-  // Ссылка, которая печатается внизу картинок для сторис (пусто — не печатать)
-  shareUrl: 'ayderadoo.github.io/koloda',
+  // Имя бота для сторис и подписи
+  shareUrl: '@kolodachat_bot',
 
   // Вход только через бота и после подписки на канал. api пустой — проверка выключена.
   gate: {
@@ -54,7 +54,7 @@ globalThis.CONFIG = {
     },
     newyear: {
       title: 'Итоги года',
-      exampleTitle: 'Слово года', example: 'капибара',
+      exampleTitle: 'Слово года', example: 'грязнулька',
       accent: '#0085dc',
       accent2: '#affcff',
       bg: '#0872ce',
@@ -63,7 +63,7 @@ globalThis.CONFIG = {
       particles: 'snow',
       packTitle: '{name}',
       packSub: 'итоги года',
-      hook: 'Ваш год в Telegram',
+      hook: 'Ваш 2026 год в Telegram',
       finale: 'Ваши итоги',
     },
     birthday: {

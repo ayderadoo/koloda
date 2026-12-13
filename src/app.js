@@ -39,9 +39,9 @@
     App.setParticles(sk.particles, sk.accent, sk.accent2);
     $('[data-c=lead]').textContent = sk.lead || CFG.lead;
     $('#exampleTitle').textContent = sk.exampleTitle || 'Главное слово';
-    $('#exampleWord').textContent = sk.example || 'капибара';
+    $('#exampleWord').textContent = sk.example || 'грязнулька';
     const [left, center, right] = ({
-      newyear: ['gifts', 'word', 'loveYou'], valentine: ['compliments', 'hearts', 'heartStickers'],
+      newyear: ['speed', 'word', 'loveYou'], valentine: ['compliments', 'hearts', 'heartStickers'],
       birthday: ['gifts', 'birthdays', 'wishes'], summer: ['outside', 'travel', 'heat'],
       neutral: ['night', 'emoji', 'cuteday']
     })[name];

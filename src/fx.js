@@ -60,13 +60,18 @@
     const fixed = {word:'ice', total:'mint', peak:'rose', streak:'flame', night:'night', months:'night', starter:'rose', miss:'rose', love:'rose', longtalk:'night', contact:'mint', meme:'flame'};
     return colors[fixed[it.id] || ['mint','rose','ice','flame','night'][it.no % 5]] || colors.ice;
   };
-  const coverArt = id => id === 'word' ? 'fangs' : id === 'pack' && App.skinName === 'newyear' ? 'globe' : null;
-  const sharedArt = { miss: 'loveYou', love: 'hearts', meme: 'quiet', contact: 'gifts', longtalk: 'hour' };
+  const selected = new Set(['newyear-pack','word','total','streak','longday','laugh','night','speed',
+    'short','silence','emoji','sticker','m-first','m-funny','newyear-summary']);
+  const sharedArt = { miss: 'loveYou', love: 'hearts', meme: 'quiet', contact: 'festive',
+    longtalk: 'm-silence', peak: 'birthdays' };
+  const artKey = id => (id === 'summary' || id === 'pack') && App.skinName !== 'neutral'
+    ? App.skinName + '-' + id : (sharedArt[id] || id);
   App.stickerSrc = (id, animate = false) => {
-    if (coverArt(id)) return 'src/art/emoji/' + coverArt(id) + '.webp';
-    const themed = (id === 'summary' || id === 'pack') && App.skinName !== 'neutral';
-    const key = themed ? App.skinName + '-' + id : (sharedArt[id] || id);
-    return 'src/art/emoji/' + key + (animate ? '-anim' : '') + '.webp';
+    const key = artKey(id);
+    const path = selected.has(key)
+      ? 'src/art/selected/' + key + (animate ? '.tgs' : '.webp')
+      : 'src/art/emoji/' + key + (animate ? '-anim' : '') + '.webp';
+    return window.KolodaArt?.[path] || path;
   };
   App.sticker = id =>
     '<img class="sticker" alt="" draggable="false" decoding="async" src="' + App.stickerSrc(id) + '">';
@@ -91,8 +96,8 @@
     "word": 3000
   };
   const saveTraffic = () => navigator.connection?.saveData || /(^|-)2g$/.test(navigator.connection?.effectiveType);
-  function showAnimation(img, frame, src) {
-    const key = src.split('/').pop().replace('-anim.webp', '');
+  function showAnimation(img, frame, src, id) {
+    const key = artKey(id);
     img.replaceWith(frame);
     if (duration[key]) setTimeout(() => {
       if (frame.isConnected) frame.replaceWith(img);
@@ -106,22 +111,66 @@
       .then(response => response.ok ? response.blob() : null).catch(() => null);
     return { src, controller, data };
   }
+  // Одна векторная анимация за раз. Статичная версия остаётся для экспорта и слабых WebView.
+  let stopVector = () => {};
+  async function playVector(img, blob) {
+    if (!window.DecompressionStream || !blob || !img.isConnected) return;
+    if (!window.lottie && document.readyState !== 'complete') {
+      await new Promise(resolve => window.addEventListener('load', resolve, {once:true}));
+    }
+    if (!window.lottie) return;
+    const unpacked = blob.stream().pipeThrough(new DecompressionStream('gzip'));
+    const data = await new Response(unpacked).json();
+    if (!img.isConnected || motion.matches || !img.getClientRects().length) return;
+    stopVector();
+    const box = document.createElement('span');
+    box.className = 'sticker vector-art';
+    box.setAttribute('aria-hidden','true');
+    img.replaceWith(box);
+    const side = Math.max(box.clientWidth, box.clientHeight);
+    const budget = document.documentElement.classList.contains('light-fx') ? 320 : 480;
+    let player, raf;
+    const stop = () => {
+      cancelAnimationFrame(raf);
+      player?.destroy();
+      if (box.isConnected) box.replaceWith(img);
+      if (stopVector === stop) stopVector = () => {};
+    };
+    stopVector = stop;
+    try {
+      player = window.lottie.loadAnimation({container:box, renderer:'canvas', animationData:data,
+        autoplay:false, loop:false, rendererSettings:{dpr:Math.min(devicePixelRatio || 1, budget/Math.max(1,side))}});
+      player.setSubframe(false);
+      let start, last = -1;
+      function tick(t) {
+        if (!box.isConnected || !box.getClientRects().length || motion.matches) return stop();
+        start ??= t;
+        const stride = document.documentElement.classList.contains('light-fx') ? 2 : 1;
+        const frame = Math.floor((t-start)*data.fr/(1000*stride))*stride;
+        if (frame >= data.op-data.ip) return stop();
+        if (frame !== last) player.goToAndStop(frame,true);
+        last = frame;
+        raf = requestAnimationFrame(tick);
+      }
+      raf = requestAnimationFrame(tick);
+    } catch { stop(); }
+  }
   App.prepareSticker = id => {
     nextSticker?.controller.abort();
     nextSticker = null;
     if (!id) return;
     const poster = new Image();
     poster.src = App.stickerSrc(id);
-    if (coverArt(id) || motion.matches || saveTraffic() || location.protocol === 'file:') return;
+    if (motion.matches || saveTraffic() || location.protocol === 'file:') return;
     nextSticker = animation(App.stickerSrc(id, true));
   };
   App.playSticker = async (img, id) => {
-    if (coverArt(id) || motion.matches || saveTraffic()) return;
+    if (motion.matches || saveTraffic()) return;
     const src = App.stickerSrc(id, true);
-    if (location.protocol === 'file:') {
+    if (location.protocol === 'file:' && !selected.has(artKey(id))) {
       const local = img.cloneNode(false);
       local.src = src;
-      try { await local.decode(); if (img.isConnected) showAnimation(img, local, src); } catch {}
+      try { await local.decode(); if (img.isConnected) showAnimation(img, local, src, id); } catch {}
       return;
     }
     const pending = nextSticker?.src === src ? nextSticker : animation(src);
@@ -133,13 +182,17 @@
     const blob = await pending.data;
     if (activeSticker === pending) activeSticker = null;
     if (!blob || !img.isConnected || motion.matches) return;
+    if (selected.has(artKey(id))) {
+      try { await playVector(img, blob); } catch { /* Сохраняем постер. */ }
+      return;
+    }
     const url = URL.createObjectURL(blob);
     const frame = img.cloneNode(false);
     frame.src = url;
     try {
       await frame.decode();
       if (!img.isConnected || motion.matches) return;
-      showAnimation(img, frame, src);
+      showAnimation(img, frame, src, id);
     } catch {
       // Сохраняем статичную версию, если WebView не декодировал анимацию.
     } finally {
@@ -222,7 +275,7 @@
     raf = 0;
     if (!light && previousTick) {
       const dt = now - previousTick;
-      missed = dt > 26 && dt < 250 ? missed + 1 : Math.max(0, missed - .25);
+      missed = dt > 26 && dt < 1000 ? missed + Math.min(3, dt / 35) : Math.max(0, missed - .18);
       if (missed >= 5) {
         light = true;
         document.documentElement.classList.add('light-fx');

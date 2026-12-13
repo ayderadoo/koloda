@@ -265,3 +265,19 @@ test('Возвращённые редкие сюжеты и утренняя п�
   const val=App.buildDeck({msgs,type:'personal'}, {kind:'year'}, 'valentine');
   assert.equal(val.items.at(-1).caption, 'Мало общих тем. Только общий ритм чата.');
 });
+
+test('Оригинальные TGS и постеры для сторис', () => {
+  const fs = require('node:fs'), path = require('node:path'), zlib = require('node:zlib');
+  const dir = path.join(__dirname, '../src/art/selected');
+  const tgs = fs.readdirSync(dir).filter(f => f.endsWith('.tgs'));
+  assert.equal(tgs.length, 15);
+  for (const file of tgs) {
+    const data = JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(dir, file))));
+    assert.ok(data.layers.length && data.fr === 60 && data.op > data.ip);
+    assert.ok(!data.assets?.some(a => a.p || a.u));
+    const poster = fs.readFileSync(path.join(dir, file.replace('.tgs', '.webp')));
+    assert.equal(poster.toString('ascii', 8, 12), 'WEBP');
+    assert.equal(poster.readUIntLE(24, 3) + 1, 640);
+  }
+  assert.equal(CONFIG.shareUrl, '@' + CONFIG.gate.bot);
+});
