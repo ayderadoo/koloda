@@ -25,7 +25,7 @@ test('JSON, точные словоформы, участники и поздр�
   assert.match(deck.items[0].caption, /^17 раз/);
   const wish = deck.items.find(c => c.id === 'm-wish');
   assert.equal(wish.lines.find(m => m.hl).text, chat().messages[0].text);
-  assert.equal(deck.items.at(-1).value, 'Ночные совы');
+  assert.equal(deck.items.at(-1).value, 'Спишь?');
   assert.ok(!App.buildDeck(parsed, { kind: 'all' }).items.some(c => c.id === 'm-wish'));
 });
 
@@ -179,7 +179,7 @@ test('У каждой темы свой набор карт и итог', () => 
   const source = App.demo.personal();
   for (const [theme, expected] of Object.entries({
     valentine: ['compliments', 'heartStickers', 'm-compliment', 'm-cute'],
-    newyear: ['festive', 'greetings', 'm-wish'], birthday: ['birthdays', 'm-birthday'],
+    newyear: ['contact', 'longtalk', 'm-wish'], birthday: ['birthdays', 'm-birthday'],
     summer: ['outside', 'travel', 'm-travel'], neutral: ['word', 'typos'],
   })) {
     const deck = App.buildDeck(source, { kind: 'all' }, theme);
@@ -217,4 +217,51 @@ test('Итоги за указанный календарный год и два
   assert.equal(result.period.text, '2025 год');
   assert.equal(result.count, chat.msgs.filter(m => new Date(m.t).getFullYear() === 2025).length);
   assert.deepEqual(CONFIG.availableSkins, ['newyear', 'valentine']);
+});
+
+test('Итоги учитывают повторы слов, авторов, паузы и високосный год', () => {
+  const t = new Date(2024, 0, 1, 23, 30).getTime();
+  const lines = ['скучаю скучаю', 'скучаю!', 'люблю', 'люблю', 'люблю!', 'полюблю',
+    'Пельмени атакуют!', 'пельмени атакуют', 'ПЕЛЬМЕНИ АТАКУЮТ', 'как дела?'];
+  const msgs = lines.map((text, i) => ({ text, kind: 'text', from: i % 2 ? 'А' : 'Б',
+    t: t + [0, 30, 60, 91, 92, 93, 94, 95, 96, 97][i] * 60000 }));
+  const result = App.buildDeck({msgs, type: 'personal'}, {kind:'year',year:2024}, 'newyear');
+  const get = id => result.items.find(c => c.id === id);
+  assert.equal(get('miss').value, 'Ничья');
+  assert.equal(get('love').value, 'Б');
+  assert.equal(get('love').bars[0].val, '2');
+  assert.equal(get('longtalk').value, '1 ч 0 мин');
+  assert.equal(get('contact').value, '2 из 366');
+  assert.equal(get('meme').value, '«пельмени атакуют»');
+  const single = msgs.map(m => ({...m, text:'Как дела?', from:'А'}));
+  const deck = App.buildDeck({msgs: single, type:'personal'}, {kind:'all'}, 'newyear');
+  assert.ok(!deck.items.some(i=>['longtalk','miss','love','meme'].includes(i.id)));
+});
+
+test('Правки выпусков, финалов и отсутствие лимита восьми карт', () => {
+  const chat = App.demo.personal();
+  const annual = App.buildDeck(chat, {kind:'year'}, 'newyear');
+  const val = App.buildDeck(chat, {kind:'year'}, 'valentine');
+  assert.equal(val.items.at(-1).value, 'Мразотная связь');
+  assert.ok(!val.items.some(i=>i.id==='hour'));
+  assert.ok(!annual.items.some(i=>['snow','festive','months','m-festive','greetings'].includes(i.id)));
+  for(const id of ['miss','love','meme','contact','longtalk','speed','typos','emoji','m-wish']) {
+    assert.ok(annual.items.some(i=>i.id===id),id);
+  }
+  assert.equal(annual.items.at(-1).value, 'Вечерние вентиляторы');
+});
+
+test('Возвращённые редкие сюжеты и утренняя подпись', () => {
+  const t = new Date(2026, 0, 2, 8, 0).getTime();
+  const msgs = Array.from({length:16}, (_,i) => ({
+    t:t + (i < 2 ? 0 : 3*86400000) + i * 60000,
+    kind: i > 4 ? 'sticker' : 'text',
+    text: ['да', 'нет', 'Признаюсь, только честно, это секрет!!!', 'ладно', 'хорошо'][i] || '',
+    from: i%2 ? 'Лиза' : 'Марк',
+  }));
+  const items=App.buildDeck({msgs,type:'personal'}, {kind:'year'}, 'newyear').items;
+  for(const id of ['short','silence','sticker','m-risky','m-first']) assert.ok(items.some(x=>x.id===id),id);
+  assert.equal(items.at(-1).value, 'Кто рано встаёт, тот весь день спит');
+  const val=App.buildDeck({msgs,type:'personal'}, {kind:'year'}, 'valentine');
+  assert.equal(val.items.at(-1).caption, 'Мало общих тем. Только общий ритм чата.');
 });

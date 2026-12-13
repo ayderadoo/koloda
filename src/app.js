@@ -41,7 +41,7 @@
     $('#exampleTitle').textContent = sk.exampleTitle || 'Главное слово';
     $('#exampleWord').textContent = sk.example || 'капибара';
     const [left, center, right] = ({
-      newyear: ['snow', 'word', 'greetings'], valentine: ['compliments', 'hearts', 'heartStickers'],
+      newyear: ['gifts', 'word', 'loveYou'], valentine: ['compliments', 'hearts', 'heartStickers'],
       birthday: ['gifts', 'birthdays', 'wishes'], summer: ['outside', 'travel', 'heat'],
       neutral: ['night', 'emoji', 'cuteday']
     })[name];
@@ -703,7 +703,7 @@
     };
     movieStop.onclick = () => movie.close();
     $('#cinema').onclick = () => {
-      const safe = ['peak','total','streak','longday','summary'];
+      const safe = ['peak','total','streak','longday','longtalk','contact','summary'];
       const slides = S.deck.items.filter(it => it.type === 'card' && safe.includes(it.id));
       let index = 0;
       function slide() {

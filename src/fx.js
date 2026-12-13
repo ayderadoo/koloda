@@ -57,14 +57,15 @@
   App.palette = it => {
     if (it.rarity === 'legendary') return colors.gold;
     if (App.skinName === 'valentine') return it.no % 2 ? colors.rose : ['#ff907a','#bc244d'];
-    const fixed = {word:'ice', total:'mint', peak:'rose', streak:'flame', night:'night', months:'night', starter:'rose'};
+    const fixed = {word:'ice', total:'mint', peak:'rose', streak:'flame', night:'night', months:'night', starter:'rose', miss:'rose', love:'rose', longtalk:'night', contact:'mint', meme:'flame'};
     return colors[fixed[it.id] || ['mint','rose','ice','flame','night'][it.no % 5]] || colors.ice;
   };
   const coverArt = id => id === 'word' ? 'fangs' : id === 'pack' && App.skinName === 'newyear' ? 'globe' : null;
+  const sharedArt = { miss: 'loveYou', love: 'hearts', meme: 'quiet', contact: 'gifts', longtalk: 'hour' };
   App.stickerSrc = (id, animate = false) => {
     if (coverArt(id)) return 'src/art/emoji/' + coverArt(id) + '.webp';
     const themed = (id === 'summary' || id === 'pack') && App.skinName !== 'neutral';
-    const key = themed ? App.skinName + '-' + id : id;
+    const key = themed ? App.skinName + '-' + id : (sharedArt[id] || id);
     return 'src/art/emoji/' + key + (animate ? '-anim' : '') + '.webp';
   };
   App.sticker = id =>

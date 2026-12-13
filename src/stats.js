@@ -65,11 +65,7 @@
       ['hugs', 'Объятия на расстоянии', 'С объятиями', /обнимаю|обнимаш|обнять тебя|🫂|🤗/iu],
       ['loveYou', 'Слова любви', 'Признаний', /(?<!\p{L})(?:люблю тебя|тебя люблю|обожаю тебя|тебя обожаю|влюбил(?:ся|ась) в тебя|в тебя влюбил(?:ся|ась)|i love you)(?!\p{L})/iu],
     ],
-    newyear: [
-      ['greetings', 'Новогодние поздравления', 'Поздравлений', /с\s+(?:новым\s+годом|наступающим)|happy new year/iu],
-      ['festive', 'Запах мандаринов', 'Про Новый год', /нов(?:ый год|ого года|ому году|ым годом)|новогод|мандарин|оливье|курант|(?<!\p{L})[её]лк|🎄|🎅/iu],
-      ['snow', 'Снег в переписке', 'Про снег', /(?<!\p{L})(?:снег|снеж|сугроб)|❄|☃|⛄/iu],
-    ],
+    newyear: [],
     birthday: [
       ['birthdays', 'С днём рождения!', 'Поздравлений', /с дн[её]м (?:рождения|рожденья|рожденьем)|с днюхой|happy birthday|(?<!\p{L})с др(?!\p{L})/iu],
       ['wishes', 'Добрые пожелания', 'С пожеланиями', /(?<!\p{L})жела(?:ю|ем) (?:тебе |вам )?(?!приятного)|пусть (?:у тебя|твои|все мечты)|счастья и здоровья/iu],
@@ -116,8 +112,10 @@
       if (selected) {
         const d = new Date(m.t), key = d.getFullYear() * 12 + d.getMonth();
         months.set(key, (months.get(key) || 0) + 1);
-        if (!monthFreq.has(key)) monthFreq.set(key, new Map());
-        mf = monthFreq.get(key);
+        if (theme === 'neutral') {
+          if (!monthFreq.has(key)) monthFreq.set(key, new Map());
+          mf = monthFreq.get(key);
+        }
       }
       if (!m.text) continue;
       for (const w of words(m.text)) {
@@ -134,7 +132,7 @@
         allN++;
         if (!selected) continue;
         freq.set(w, (freq.get(w) || 0) + 1);
-        mf.set(w, (mf.get(w) || 0) + 1);
+        if (mf) mf.set(w, (mf.get(w) || 0) + 1);
       }
     }
     // Только четыре лидера, без сортировки всего словаря. Считаем точные слова.
@@ -168,7 +166,7 @@
         foot: pct(count, msgs.length) + '% всех сообщений',
         score: clamp(count / msgs.length * 1.4) });
     }
-    if (mks.length >= 3) {
+    if (theme === 'neutral' && mks.length >= 3) {
       const rows = [];
       for (const mk of mks.slice(-4)) {
         let pick, max = 0;
@@ -320,8 +318,8 @@
     const et = [...em].sort((a, b) => b[1] - a[1]);
     if (et.length && et[0][1] >= 5) card({ id: 'emoji', icon: 'emoji', title: 'Любимый эмодзи', value: et[0][0], big: true, emoji: true, caption: '×' + num(et[0][1]) + (et.length > 1 ? ' · дальше ' + et.slice(1, 4).map((x) => x[0]).join(' ') : ''), score: clamp(et[0][1] / 400) });
 
-    /* стикеры (группа) */
-    if (group) {
+    /* В годовом выпуске стикеры сравниваем и в личных чатах. */
+    if (group || theme === 'newyear') {
       const sk = top(by((m) => (m.kind === 'sticker' ? 1 : 0)));
       if (sk[0][1] >= 5) card({ id: 'sticker', icon: 'sticker', title: 'Стикерный маньяк', value: sk[0][0], caption: num(sk[0][1]) + ' ' + plural(sk[0][1], 'стикер', 'стикера', 'стикеров') + ' вместо слов', score: clamp(sk[0][1] / 150) });
     }
@@ -329,6 +327,72 @@
     /* самое длинное сообщение */
     const longest = texts.reduce((a, m) => (m.text.length > (a ? a.text.length : 0) ? m : a), null);
     if (longest && longest.text.length > 60) card({ id: 'longest', icon: 'scroll', title: 'Самое длинное сообщение', value: num(longest.text.length) + ' ' + plural(longest.text.length, 'знак', 'знака', 'знаков'), caption: longest.from + ': «' + cut(longest.text, 70) + '»', score: clamp(longest.text.length / 2500) });
+
+    if (theme === 'newyear') {
+      // Один балл за сообщение, даже если одно слово повторено несколько раз.
+      for (const [id, title, word] of [
+        ['miss', 'Кто чаще скучает?', 'скучаю'],
+        ['love', 'Кто чаще говорит «люблю»?', 'люблю'],
+      ]) {
+        const pattern = new RegExp('(?<![\\p{L}\\p{N}_])' + word + '(?![\\p{L}\\p{N}_])', 'iu');
+        const counts = top(by(m => m.kind === 'text' && pattern.test(m.text || '') ? 1 : 0));
+        const sum = counts.reduce((n, row) => n + row[1], 0);
+        if (!sum) continue;
+        card({ id, title, icon: 'heart', value: counts[0][1] === counts[1]?.[1] ? 'Ничья' : counts[0][0],
+          caption: num(sum) + ' ' + plural(sum, 'сообщение', 'сообщения', 'сообщений') + ' со словом «' + word + '»',
+          bars: counts.slice(0, 4).map(([label, n]) => ({ label, pct: pct(n, sum), val: num(n) })),
+          score: clamp(.42 + sum / 120) });
+      }
+
+      // Длительность серии с участием хотя бы двух авторов, без длинных пауз.
+      let start = 0, both = false, longestRun = 0, first = 0, last = 0;
+      for (let i = 1; i < msgs.length; i++) {
+        if (msgs[i].t - msgs[i - 1].t > 30 * 60000) { start = i; both = false; }
+        if (msgs[i].from !== msgs[start].from) both = true;
+        const span = msgs[i].t - msgs[start].t;
+        if (both && span > longestRun) { longestRun = span; first = start; last = i; }
+      }
+      if (longestRun) {
+        const n = last - first + 1;
+        card({ id: 'longtalk', icon: 'clock', title: 'Самый долгий разговор', value: dur(longestRun / 1000),
+          caption: dShort(msgs[first].t) + ' · ' + num(n) + ' ' + plural(n, 'сообщение', 'сообщения', 'сообщений') + ' без пауз дольше 30 минут',
+          score: clamp(longestRun / (3 * 3600000)) });
+      }
+
+      // Повтор целой реплики у разных людей. Ссылки и привычные приветствия исключаем.
+      const phrases = new Map();
+      const routine = /^(?:(?:я |и я )?(?:тебя люблю|люблю тебя)|как (?:ты|дела|день)|доброе утро|добрый (?:день|вечер)|спокойной ночи|сладких снов|до завтра|с новым годом|с дн[её]м рождения|ты где|я дома|что делаешь|ты спишь|я тебя тоже|и я тебя|я тоже|не знаю|до встречи)$/u;
+      let meme;
+      for (const m of texts) {
+        if (m.text.length > 64 || /[0-9@/]|www\./i.test(m.text)) continue;
+        const ws = words(m.text);
+        if (ws.length < 2 || ws.length > 7 || !ws.some(w => w.length > 3 && !STOP.has(w))) continue;
+        const phrase = ws.join(' ');
+        if (phrase.length > 42 || routine.test(phrase) || /[?？]\s*$/u.test(m.text)) continue;
+        if (/^(?:сейчас |я уже |ты уже |я опять |жду у |я сейчас |на работе |не спится|я дома |привет |спасибо |доброе )/u.test(phrase)) continue;
+        let item = phrases.get(phrase);
+        if (!item) {
+          item = { phrase, count: 0, author: m.from, shared: false,
+            weight: ws.includes(ranked[0]?.[0]) ? 2 : 1 };
+          phrases.set(phrase, item);
+        }
+        item.count++;
+        if (item.author !== m.from) item.shared = true;
+        if (item.shared && item.count >= 3 && (!meme || item.count * item.weight > meme.count * meme.weight)) meme = item;
+      }
+      if (meme) card({ id: 'meme', icon: 'smile', title: 'Ваш локальный мем',
+        value: '«' + meme.phrase + '»', caption: 'Повторили ' + num(meme.count) + ' ' + plural(meme.count, 'раз', 'раза', 'раз') + ' в чате',
+        score: clamp(.55 + meme.count / 100) });
+
+      const dateIndex = t => {
+        const d = new Date(t);
+        return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / DAY;
+      };
+      const span = dateIndex(B.to) - dateIndex(B.from) + 1;
+      card({ id: 'contact', icon: 'calendar', title: 'Сколько дней были на связи?',
+        value: num(days.size) + ' из ' + num(span), caption: 'Дни, когда в чате было хотя бы одно сообщение',
+        score: days.size / span });
+    }
 
     /* ---------- моменты ---------- */
     const used = new Set();
@@ -393,7 +457,7 @@
       if (id === 'birthdays') feature('m-birthday', 'Поздравление с днём рождения', 'Слова, которые хочется сохранить', example, icon);
       if (id === 'wishes') feature('m-wish-you', 'Пожелание на память', 'Из вашей переписки', example, icon);
       if (id === 'travel' || id === 'outside') feature('m-' + id, id === 'travel' ? 'Разговор о поездке' : 'Летние планы', 'Из вашей переписки', example, icon);
-      if (id === 'festive') feature('m-festive', 'Новогоднее настроение', 'Из вашей переписки', example, icon);
+
     }
     if (theme === 'valentine') {
       let sweet, best = 0;
@@ -421,7 +485,7 @@
     }
     if (risky && risky.s >= 5) moment({ id: 'm-risky', icon: 'dice', title: 'Рискованное сообщение', caption: hm(risky.m.t) + (new Date(risky.m.t).getHours() < 5 ? ' ночи' : '') + '. После такого назад пути нет', score: clamp(risky.s / 9) }, risky.m);
 
-    if (theme !== 'valentine' && cuteBest && !group) moment({ id: 'm-cute', icon: 'heart', title: 'Самое милое сообщение', caption: 'Это хочется перечитывать', score: clamp(0.5 + cuteBest.s / 6) }, cuteBest.m);
+    if (theme !== 'newyear' && theme !== 'valentine' && cuteBest && !group) moment({ id: 'm-cute', icon: 'heart', title: 'Самое милое сообщение', caption: 'Это хочется перечитывать', score: clamp(0.5 + cuteBest.s / 6) }, cuteBest.m);
 
     // неожиданное
     let unexp = null;
@@ -433,7 +497,7 @@
       const s = ws.reduce((a, w) => a + Math.log(allN / (allFreq.get(w) || 1)), 0) / ws.length + rare * 0.8 + (/[!?]/.test(m.text) ? 0.5 : 0);
       if (rare >= 2 && (!unexp || s > unexp.s)) unexp = { s, m };
     }
-    if (unexp) moment({ id: 'm-unexp', icon: 'bolt', title: 'Неожиданное сообщение', caption: 'Редкие для вас слова', score: clamp(unexp.s / 18) }, unexp.m);
+    if (theme !== 'newyear' && unexp) moment({ id: 'm-unexp', icon: 'bolt', title: 'Неожиданное сообщение', caption: 'Редкие для вас слова', score: clamp(unexp.s / 18) }, unexp.m);
 
     // самое смешное (кто рассмешил)
     let funny = null;
@@ -446,7 +510,7 @@
     if (funny) moment({ id: 'm-funny', icon: 'smile', title: 'Самое смешное сообщение', caption: funny.n + ' ' + plural(funny.n, 'ответ со смехом', 'ответа со смехом', 'ответов со смехом') + ' за 15 минут', score: clamp(0.4 + funny.n / 6) }, funny.m);
 
     // конец тишины
-    if (gdays >= 3 && msgs[gi].kind === 'text') moment({ id: 'm-silence', icon: 'moon', title: 'Конец тишины', caption: gdays + ' ' + plural(gdays, 'день', 'дня', 'дней') + ' молчания — и вот', score: clamp(gdays / 12) }, msgs[gi]);
+    if (theme !== 'newyear' && gdays >= 3 && msgs[gi].kind === 'text') moment({ id: 'm-silence', icon: 'moon', title: 'Конец тишины', caption: gdays + ' ' + plural(gdays, 'день', 'дня', 'дней') + ' молчания — и вот', score: clamp(gdays / 12) }, msgs[gi]);
 
     // начало
     const fi = msgs.findIndex((m) => m.kind === 'text');
@@ -458,17 +522,19 @@
       s.forEach((c, i) => (c.rarity = i < nLeg ? 'legendary' : i < nLeg + nRare ? 'rare' : 'common'));
     };
     const supporting = {
-      valentine: ['cuteday', 'streak', 'starter', 'hour', 'total', 'voice', 'longday'],
+      valentine: ['cuteday', 'streak', 'starter', 'total', 'voice', 'longday'],
       birthday: ['word', 'cuteday', 'laugh', 'longday', 'streak', 'total', 'voice'],
       summer: ['word', 'longday', 'hour', 'night', 'laugh', 'peak', 'total'],
-      newyear: ['word', 'months', 'peak', 'total', 'streak', 'longday', 'laugh', 'voice', 'night'],
+      newyear: ['word', 'peak', 'total', 'streak', 'longday', 'laugh', 'voice', 'night',
+        'speed', 'short', 'silence', 'typos', 'emoji', 'sticker', 'miss', 'longtalk', 'love', 'meme', 'contact'],
     };
     if (theme !== 'neutral') {
       const extras = supporting[theme].map(id => cards.find(c => c.id === id)).filter(Boolean);
       const special = cards.filter(c => c.themed);
-      cards.splice(0, cards.length, ...special, ...extras.slice(0, Math.max(3, 8 - special.length)));
+      cards.splice(0, cards.length, ...special, ...(theme === 'newyear' || theme === 'valentine' ? extras : extras.slice(0, Math.max(3, 8 - special.length))));
       const keep = new Set(['m-wish', 'm-cute', 'm-compliment', 'm-birthday', 'm-wish-you',
-        'm-travel', 'm-outside', 'm-festive', 'm-first', 'm-funny']);
+        'm-travel', 'm-outside', 'm-first', 'm-funny']);
+      if (theme === 'newyear') keep.add('m-risky');
       if (theme === 'valentine') keep.delete('m-funny');
       if (theme === 'summer' || theme === 'newyear') keep.delete('m-cute');
       for (let i = moments.length - 1; i >= 0; i--) if (!keep.has(moments[i].id)) moments.splice(i, 1);
@@ -494,7 +560,7 @@
       if ((i + 1) % every === 0 && moOrd.length && i < ordered.length - 1) items.push(Object.assign({ type: 'moment' }, moOrd.shift()));
     });
     moOrd.forEach((m) => items.push(Object.assign({ type: 'moment' }, m)));
-    const rhythm = ['Ночные совы', 'Ранние пташки', 'Дневная смена', 'Вечерние болтуны'][Math.floor(ph / 6)];
+    const rhythm = ['Спишь?', 'Кто рано встаёт, тот весь день спит', 'Дневная смена', 'Вечерние вентиляторы'][Math.floor(ph / 6)];
     const summary = {
       id: 'summary', icon: 'spark', type: 'card', rarity: 'legendary', title: 'Характер чата',
       value: rhythm,
@@ -507,11 +573,11 @@
       if (metrics.length) {
         summary.rows = [...metrics.slice(0, 3), ['Всего сообщений', num(msgs.length)]];
         if (theme !== 'newyear') {
-          summary.value = { valentine: 'Знаки внимания', birthday: 'На память', summer: 'Летние истории' }[theme];
+          summary.value = { valentine: 'Мразотная связь', birthday: 'На память', summer: 'Летние истории' }[theme];
           summary.caption = 'По словам и эмодзи в выбранном периоде';
         }
-      } else {
-        summary.caption = 'Тематических совпадений мало. Показываем общий ритм чата.';
+      } else if (theme !== 'newyear') {
+        summary.caption = 'Мало общих тем. Только общий ритм чата.';
       }
     }
     items.push(summary);
